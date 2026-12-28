@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>mistral-common image URL security audit | Hackerbane</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <meta name="description" content="Security audit of image URL loading in mistral-common. One attacker URL hangs the encode worker because download_image had no HTTP timeout. Fixed in PR 308.">
+  <link rel="canonical" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-mistral-common-image-url.html">
+  <link rel="alternate" hreflang="en" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-mistral-common-image-url.html">
+  <link rel="alternate" hreflang="x-default" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-mistral-common-image-url.html">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Hackerbane">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="mistral-common image URL security audit | Hackerbane">
+  <meta property="og:description" content="Security audit of image URL loading in mistral-common. One attacker URL hangs the encode worker because download_image had no HTTP timeout. Fixed in PR 308.">
+  <meta property="og:url" content="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-mistral-common-image-url.html">
+  <meta property="og:image" content="https://hackerbane.com/og?title=mistral-common%20image%20URL%20security%20audit">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="mistral-common image URL security audit | Hackerbane">
+  <meta property="article:published_time" content="2026-09-21">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="mistral-common image URL security audit | Hackerbane">
+  <meta name="twitter:description" content="Security audit of image URL loading in mistral-common. One attacker URL hangs the encode worker because download_image had no HTTP timeout. Fixed in PR 308.">
+  <meta name="twitter:image" content="https://hackerbane.com/og?title=mistral-common%20image%20URL%20security%20audit">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","name":"mistral-common image URL loading","headline":"mistral-common image URL loading","abstract":"Security audit of image URL loading in mistral-common. One attacker URL hangs the encode worker because download_image had no HTTP timeout. Fixed in PR 308.","description":"Security audit of image URL loading in mistral-common. One attacker URL hangs the encode worker because download_image had no HTTP timeout. Fixed in PR 308.","url":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-mistral-common-image-url.html","datePublished":"2026-09-21","inLanguage":"en","author":{"@id":"https://hackerbane.com/#organization"},"publisher":{"@id":"https://hackerbane.com/#organization"},"mainEntityOfPage":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-mistral-common-image-url.html"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://hackerbane.com"},{"@type":"ListItem","position":2,"name":"Audit reports","item":"https://hackerbane.com/reports"},{"@type":"ListItem","position":3,"name":"mistral-common image URL loading","item":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-mistral-common-image-url.html"}]}</script>
+  <style id="hb-hire-css">
+    .hb-hire { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; font-size: 10.5pt; line-height: 1.4; text-align: center; background: #0c0e0d; color: #f3f4f1; padding: 12px 16px; }
+    .hb-hire a { color: #c9a45c; }
+    .hb-cta { max-width: 210mm; margin: 28px auto 0; padding: 22px 24px; background: #0c0e0d; color: #f3f4f1; border: 1px solid #2b2c29; border-top: 2px solid #d4b46a; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; }
+    .hb-cta-k { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 8pt; letter-spacing: 0.14em; text-transform: uppercase; color: #d4b46a; margin: 0 0 6px; }
+    .hb-cta h2 { margin: 0 0 8px; font-size: 15pt; font-weight: 600; color: #f3f4f1; border: 0; padding: 0; }
+    .hb-cta p { margin: 0 0 14px; font-size: 10pt; color: #c5c7c1; max-width: 64ch; }
+    .hb-cta-actions { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+    .hb-cta-btn { display: inline-block; background: #d4b46a; color: #050505 !important; font-weight: 600; font-size: 9.5pt; padding: 9px 16px; text-decoration: none; border-radius: 4px; }
+    .hb-cta-link { color: #d4b46a !important; font-size: 9.5pt; text-decoration: underline; }
+    @media print { .hb-hire, .hb-cta { display: none !important; } }
+  </style>
+  <style>
+/* Hackerbane assessment theme.
+   Source: hackerbane.com report chrome (HACK-AR-2026-VLLM-TRANSLATION-FILE visual tokens).
+   Body paper is --sheet. Cover is --paper (near black).
+   Fonts: copy manrope-latin-wght.woff2, ibm-plex-mono-latin-400.woff2,
+   ibm-plex-mono-latin-500.woff2 next to the HTML as ./fonts/ and keep these urls.
+*/
+
+@font-face {
+      font-family: Manrope;
+      font-style: normal;
+      font-weight: 200 800;
+      font-display: swap;
+      src: url("/fonts/manrope-latin-wght.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-500.woff2") format("woff2");
+    }
+    :root {
+      --paper: #050505;
+      --ink: #f3f4f1;
+      --sheet: #f3f4f1;
+      --sheet-ink: #141714;
+      --rule: #3a3b38;
+      --brass: #d4b46a;
+      --proof: #7eb8a6;
+      --lake: #f2a3a3;
+      --vellum: #141414;
+      --muted: color-mix(in srgb, var(--sheet-ink) 56%, transparent);
+      --panel: color-mix(in srgb, var(--sheet-ink) 6%, var(--sheet));
+      --code: color-mix(in srgb, var(--sheet-ink) 8%, var(--sheet));
+    }
+
+    @page {
+      size: A4;
+      margin: 16mm 16mm 18mm 16mm;
+      background: var(--sheet);
+      @top-left {
+        content: "Hackerbane · Assessment Report";
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+      @bottom-left {
+        content: "HACK-AR-2026-MISTRAL-COMMON-IMAGE-URL";
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+      @bottom-right {
+        content: counter(page);
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+    }
+
+    @page:first {
+      margin: 0;
+      background: #050505;
+      @top-left { content: none; }
+      @bottom-left { content: none; }
+      @bottom-right { content: none; }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--sheet);
+      color: var(--sheet-ink);
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10pt;
+      line-height: 1.48;
+      font-weight: 400;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    h1, h2, .wordmark, .article-title, .cover-kicker, .finding-id {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .mono, .doc-id, .field-label, table.meta th,
+    .page-head, .cover-foot, .kicker, .sev, .loc,
+    table.grid th, .toc-num, .stat-label, .finding-tag {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    .seal-css {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      flex: 0 0 52px;
+      border: 2px solid currentColor;
+      box-sizing: border-box;
+    }
+    .seal-css .stem {
+      position: absolute;
+      top: 8px;
+      width: 6px;
+      height: 30px;
+      background: currentColor;
+    }
+    .seal-css .stem.l { left: 10px; }
+    .seal-css .stem.r { right: 10px; }
+    .seal-css .bar {
+      position: absolute;
+      top: 24px;
+      left: 6px;
+      width: 36px;
+      height: 2px;
+      background: currentColor;
+    }
+    .seal-css .tick {
+      position: absolute;
+      top: 10px;
+      left: 18px;
+      width: 2px;
+      height: 15px;
+      background: var(--brass);
+    }
+
+    .lockup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .wordmark {
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+    }
+    .lockup-org {
+      margin-left: auto;
+    }
+    .lockup-org-name {
+      font-size: 13pt;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: inherit;
+    }
+    .cover {
+      margin: -12mm -16mm 0;
+      padding: 16mm 18mm 14mm;
+      background: var(--paper);
+      color: var(--ink);
+      --muted: color-mix(in srgb, var(--ink) 56%, transparent);
+      min-height: 265mm;
+      display: flex;
+      flex-direction: column;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .cover-kicker {
+      font-size: 8.5pt;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin: 18mm 0 10px;
+      color: var(--brass);
+    }
+
+    .cover h1 {
+      font-size: 30pt;
+      line-height: 1.08;
+      margin: 0 0 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .cover-lede {
+      max-width: 62ch;
+      font-size: 11.5pt;
+      line-height: 1.4;
+      margin: 0 0 22px;
+      color: color-mix(in srgb, var(--ink) 78%, transparent);
+    }
+    .cover-lede code {
+      font-size: 10.5pt;
+      letter-spacing: 0;
+      color: inherit;
+    }
+
+    .cover code {
+      background: none;
+      padding: 0;
+      color: inherit;
+    }
+
+    .cover a,
+    .cover-lede a,
+    .cover-meta a {
+      color: var(--brass);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .counts {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin: 0 0 22px;
+    }
+    .count {
+      background: var(--vellum);
+      border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      padding: 10px 8px 8px;
+      text-align: left;
+    }
+    .count .n {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 4px;
+      color: var(--ink);
+    }
+    .count .stat-label {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .count.lake { border-top: 3px solid var(--lake); }
+    .count.brass { border-top: 3px solid var(--brass); }
+    .count.muted { border-top: 3px solid var(--rule); }
+    .count.proof { border-top: 3px solid var(--proof); }
+
+    .cover-meta {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .cover-meta th,
+    .cover-meta td {
+      text-align: left;
+      vertical-align: bottom;
+      padding: 9px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      font-weight: 400;
+      color: var(--ink);
+    }
+    .cover-meta th {
+      width: 44mm;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .cover-meta a { color: var(--brass); }
+
+    .cover-foot {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 8pt;
+      color: var(--muted);
+    }
+    .cover-foot a { color: var(--brass); text-decoration: none; }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0 0 10px;
+      font-size: 7.5pt;
+      color: var(--muted);
+    }
+    .page-head .left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mini-seal {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      flex: 0 0 14px;
+      border: 1px solid var(--sheet-ink);
+    }
+    .mini-seal .stem {
+      position: absolute;
+      top: 2px;
+      width: 2px;
+      height: 8px;
+      background: var(--sheet-ink);
+    }
+    .mini-seal .stem.l { left: 3px; }
+    .mini-seal .stem.r { right: 3px; }
+    .mini-seal .bar {
+      position: absolute;
+      top: 6px;
+      left: 2px;
+      width: 8px;
+      height: 1px;
+      background: var(--sheet-ink);
+    }
+    .hair {
+      height: 1px;
+      background: var(--rule);
+      border: 0;
+      margin: 0 0 14px;
+    }
+
+    h2 {
+      font-size: 15pt;
+      line-height: 1.2;
+      margin: 16px 0 8px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+    h3 {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10.5pt;
+      font-weight: 700;
+      margin: 12px 0 6px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+    p { margin: 0 0 8px; }
+    a { color: var(--sheet-ink); }
+
+    .toc { list-style: none; margin: 0 0 16px; padding: 0; }
+    .toc li {
+      display: flex;
+      gap: 10px;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--rule);
+      align-items: flex-start;
+    }
+    .toc-num { width: 14mm; font-size: 8pt; color: var(--muted); flex: 0 0 14mm; }
+    .toc li span:last-child { min-width: 0; flex: 1; }
+
+    .callout {
+      background: var(--panel);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      page-break-inside: avoid;
+    }
+    .callout.lake { border-left: 3px solid var(--lake); }
+    .callout.proof { border-left: 3px solid var(--proof); }
+    .callout.brass { border-left: 3px solid var(--brass); }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .caps {
+      font-size: 8.6pt;
+      line-height: 1.42;
+      text-transform: uppercase;
+      background: var(--panel);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      border-left: 3px solid var(--brass);
+      padding: 12px 12px 10px;
+      margin: 8px 0 10px;
+    }
+    .caps p { margin: 0 0 8px; }
+    .caps p:last-child { margin: 0; }
+
+    table.grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 12px;
+      font-size: 9.5pt;
+    }
+    table.grid.keep { page-break-inside: avoid; }
+    table.grid th,
+    table.grid td {
+      border: 1px solid var(--rule);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+      font-weight: 400;
+      background: var(--sheet);
+    }
+    table.grid th {
+      background: var(--panel);
+      color: var(--muted);
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+    }
+    table.grid td.num { font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; }
+    table.grid thead th { width: auto; }
+
+    pre, code {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      letter-spacing: 0;
+    }
+    code {
+      font-size: 8.8pt;
+      background: var(--code);
+      padding: 0 3px;
+    }
+    pre {
+      background: var(--code);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      overflow-x: auto;
+      font-size: 8.2pt;
+      line-height: 1.45;
+      white-space: pre;
+      tab-size: 4;
+    }
+    pre code { background: none; padding: 0; }
+
+    table.listing {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--code);
+      border: 1px solid var(--rule);
+      margin: 0;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 7.8pt;
+      line-height: 1.45;
+    }
+    .listing-wrap {
+      overflow-x: auto;
+      margin: 4px 0 12px;
+      border: 1px solid var(--rule);
+      background: var(--code);
+    }
+    .listing-wrap table.listing { border: 0; }
+    table.listing td {
+      border: 0;
+      padding: 0 8px 0 0;
+      vertical-align: top;
+    }
+    table.listing td.ln {
+      width: 11mm;
+      color: var(--muted);
+      text-align: right;
+      padding: 1px 10px 1px 8px;
+      user-select: none;
+      white-space: nowrap;
+    }
+    table.listing td.src {
+      white-space: pre;
+      overflow-x: auto;
+      padding: 1px 10px 1px 0;
+    }
+    table.listing tbody tr:first-child td { padding-top: 8px; }
+    table.listing tbody tr:last-child td { padding-bottom: 8px; }
+
+    table.recs td:nth-child(1) { white-space: nowrap; width: 18mm; }
+    table.recs td:nth-child(2) { white-space: nowrap; width: 28mm; }
+    table.recs td:nth-child(4) { white-space: nowrap; width: 22mm; }
+    table.recs td:nth-child(3) { font-size: 9pt; line-height: 1.4; }
+
+    .finding {
+      border: 1px solid var(--rule);
+      background: var(--sheet);
+      padding: 12px 14px 10px;
+      margin: 0 0 14px;
+    }
+    .finding-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: baseline;
+      margin: 0 0 6px;
+    }
+    .finding-id {
+      font-size: 13pt;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .finding-meta {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 0 0 8px;
+    }
+    .finding-tag {
+      font-size: 7.5pt;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--rule);
+      padding: 2px 7px;
+      color: var(--muted);
+    }
+    .finding-tag.critical { color: var(--lake); border-color: var(--lake); font-weight: 500; }
+    .finding-tag.high { color: var(--lake); border-color: var(--lake); }
+    .finding-tag.medium { color: var(--brass); border-color: var(--brass); }
+    .finding-tag.low { color: var(--proof); border-color: var(--proof); }
+    .finding-tag.info { color: var(--muted); }
+    .finding-tag.proof { color: var(--proof); border-color: var(--proof); }
+    .count.critical { border-top: 3px solid var(--lake); }
+    .kicker {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    .loc {
+      font-size: 8pt;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+
+    .keep { page-break-inside: avoid; }
+    .section-break { page-break-before: always; break-before: page; }
+    strong { font-weight: 700; }
+
+    .body-wrap {
+      margin: 0 auto;
+      padding: 12mm 16mm 16mm;
+      max-width: 210mm;
+      background: var(--sheet);
+    }
+
+    .cover + .page-head { margin-top: 14mm; }
+
+    @media screen {
+      html, body {
+        background: var(--paper);
+        padding: 32px 16px 64px;
+      }
+      .body-wrap {
+        box-shadow: 0 28px 80px rgb(0 0 0 / 0.55);
+      }
+      .cover {
+        min-height: 0;
+      }
+    }
+
+    @media print {
+      html, body {
+        background: var(--sheet);
+        padding: 0;
+      }
+      .body-wrap {
+        box-shadow: none;
+        max-width: none;
+        padding: 0;
+      }
+      .cover {
+        margin: 0;
+        min-height: 297mm;
+        padding: 16mm 18mm 14mm;
+      }
+      .page-head,
+      hr.hair {
+        display: none;
+      }
+      .listing-wrap {
+        overflow: visible;
+      }
+      table.listing td.src {
+        white-space: pre-wrap;
+        overflow: visible;
+      }
+    }
+
+    @page {
+      @bottom-right {
+        content: "HACK-AR-2026-MISTRAL-COMMON-IMAGE-URL  ·  " counter(page);
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+    }
+
+  </style>
+</head>
+<body>
+<div class="hb-hire" role="navigation" aria-label="Related work and services"><a href="https://hackerbane.com/case-studies/vllm-audio-translation">Another input check in vLLM’s audio API</a> <a href="https://hackerbane.com/ai">AI security audits</a> <a href="https://hackerbane.com/request">Request an audit</a></div>
+<div class="body-wrap">
+
+<section class="cover">
+    <div class="lockup">
+      <div class="seal-css" aria-hidden="true">
+        <span class="stem l"></span>
+        <span class="stem r"></span>
+        <span class="bar"></span>
+        <span class="tick"></span>
+      </div>
+      <div class="wordmark">Hackerbane</div>
+      <div class="lockup-org">
+        <span class="lockup-org-name">Mistral AI</span>
+      </div>
+    </div>
+    <div class="cover-kicker">Assessment Report</div>
+    <h1>Mistral AI<br>mistral-common image URL loading</h1>
+    <p class="cover-lede">
+      <code>mistral-common</code> is the tokenizer library for Mistral models,
+      used by vLLM and the Hugging Face Transformers <code>MistralCommonBackend</code>.
+      <code>image_from_chunk</code> resolves an <code>ImageURLChunk</code> on the
+      public encode path, and the URL comes from the request. This assessment
+      covers image URL loading in
+      <a href="https://github.com/mistralai/mistral-common">mistralai/mistral-common</a>
+      at <code>f469a42770517baafec6d688abc4a6f39250c447</code>. Review ran
+      7-21 September 2026. The image findings were fixed in
+      <a href="https://github.com/mistralai/mistral-common/pull/308">PR 308</a>,
+      merged as <code>8909d36</code>.
+    </p>
+    <div class="counts">
+      <div class="count muted"><span class="n">0</span><span class="stat-label">Critical</span></div><div class="count lake"><span class="n">1</span><span class="stat-label">High</span></div><div class="count brass"><span class="n">1</span><span class="stat-label">Medium</span></div><div class="count proof"><span class="n">1</span><span class="stat-label">Low</span></div><div class="count muted"><span class="n">1</span><span class="stat-label">Info</span></div>
+    </div>
+    <table class="cover-meta">
+      <tbody>
+        <tr><th>Document</th><td>HACK-AR-2026-MISTRAL-COMMON-IMAGE-URL &nbsp;/&nbsp; AI/ML review (targeted)</td></tr>
+        <tr><th>System</th><td>mistralai/mistral-common / image URL loading</td></tr>
+        <tr><th>Scope</th><td><code>image_from_chunk</code>, <code>download_image</code>, experimental tokenize handlers, <code>Audio.from_url</code> (see 2.4)</td></tr>
+        <tr><th>Review commit</th><td><code>f469a42770517baafec6d688abc4a6f39250c447</code> · fix <code>8909d36</code></td></tr>
+        <tr><th>Upstream</th><td><a href="https://github.com/mistralai/mistral-common/pull/308">PR 308</a> / <a href="https://github.com/mistralai/mistral-common/issues/307">issue 307</a> (merged)</td></tr>
+        <tr><th>Review</th><td>September 7th, 2026 - September 21st, 2026</td></tr>
+        <tr><th>Author</th><td>Hackerbane</td></tr>
+      </tbody>
+    </table>
+    <div class="cover-foot">
+      <a href="https://hackerbane.com">hackerbane.com</a>
+      <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off-->
+      <span>HACK-AR-2026-MISTRAL-COMMON-IMAGE-URL</span>
+    </div>
+  </section>
+
+  <div class="page-head">
+    <span class="left">
+      <span class="mini-seal" aria-hidden="true"><span class="stem l"></span><span class="stem r"></span><span class="bar"></span></span>
+      Hackerbane · Assessment Report
+    </span>
+    <span>HACK-AR-2026-MISTRAL-COMMON-IMAGE-URL</span>
+  </div>
+  <hr class="hair">
+
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><span class="toc-num">-</span><span>Document revision history</span></li>
+    <li><span class="toc-num">-</span><span>Contacts</span></li>
+    <li><span class="toc-num">1</span><span>Executive overview</span></li>
+    <li><span class="toc-num">1.1</span><span>Introduction</span></li>
+    <li><span class="toc-num">1.2</span><span>What we found</span></li>
+    <li><span class="toc-num">1.3</span><span>How this review was done</span></li>
+    <li><span class="toc-num">2</span><span>Scoring (BVSS)</span></li>
+    <li><span class="toc-num">2.1</span><span>Exploitability</span></li>
+    <li><span class="toc-num">2.2</span><span>Impact</span></li>
+    <li><span class="toc-num">2.3</span><span>Severity coefficient</span></li>
+    <li><span class="toc-num">2.4</span><span>Scope</span></li>
+    <li><span class="toc-num">3</span><span>Findings overview</span></li>
+    <li><span class="toc-num">4</span><span>Findings</span></li>
+    <li><span class="toc-num">4.1</span><span><a href="#HACK-01">(HACK-01) DOWNLOAD_IMAGE CALLS REQUESTS.GET WITH NO TIMEOUT ON THE PUBLIC ENCODE PATH</a></span></li>
+    <li><span class="toc-num">5</span><span>Recommendations</span></li>
+    <li><span class="toc-num">6</span><span>Fuzz testing</span></li>
+    <li><span class="toc-num">7</span><span>Static analysis</span></li>
+    <li><span class="toc-num">8</span><span>Remediation record</span></li>
+    <li><span class="toc-num">9</span><span>Exhibit B</span></li>
+  </ol>
+
+  <h2>Document revision history</h2>
+  <table class="grid keep">
+    <thead><tr><th>Version</th><th>Modification</th><th>Date</th></tr></thead>
+    <tbody>
+      <tr><td>0.4</td><td>Assessment</td><td>09/21/2026</td></tr>
+      <tr><td>1.0</td><td>Remediation review. Confirmed PR 308 merged as 8909d36. Ran tests/test_image.py and direct probes on the parent and merged trees.</td><td>09/21/2026</td></tr>
+      <tr><td>1.1</td><td>Document ID changed from HB-AR-2026.12 to HACK-AR-2026-MISTRAL-COMMON-IMAGE-URL. No other changes.</td><td>10/05/2026</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Contacts</h2>
+  <table class="grid keep">
+    <thead><tr><th>Contact</th><th>Company</th><th>Email</th></tr></thead>
+    <tbody>
+      <tr><td>Hackerbane</td><td>Hackerbane</td><td><!--email_off-->hello@hackerbane.com<!--/email_off--></td></tr>
+    </tbody>
+  </table>
+
+  <h2>1 &nbsp; Executive overview</h2>
+  <h3>1.1 &nbsp; Introduction</h3>
+  <p>
+    <code>mistral-common</code> tokenizes chat completion requests for Mistral
+    models. Image content arrives as an <code>ImageURLChunk</code> whose
+    <code>url</code> field is attacker-supplied. On the encode path,
+    <code>ImageEncoder.__call__</code> calls <code>image_from_chunk</code>
+    (<code>src/mistral_common/tokens/tokenizers/image.py</code>), which reaches
+    <code>download_image</code> (<code>src/mistral_common/image.py</code>) for
+    <code>http</code> and <code>https</code> URLs. That path is what vLLM and
+    the Transformers <code>MistralCommonBackend</code> run through
+    <code>MistralTokenizer.encode_chat_completion</code>.
+  </p>
+  <p>
+    Hackerbane reviewed image URL loading at
+    <code>f469a42770517baafec6d688abc4a6f39250c447</code>. Report date is
+    21 September 2026. Review ran 7 September 2026 (issue 307) through the
+    merge of PR 308 on 21 September 2026. Scope, commit, and file list are in
+    section 2.4.
+  </p>
+
+  <h3>1.2 &nbsp; What we found</h3>
+  <p>
+    <code>download_image</code> called <code>requests.get</code> with no
+    <code>timeout</code>. A client that supplies an image URL pointing at a
+    server that accepts the connection and then never responds pins the encode
+    worker on that request. requests has no default timeout, so the call blocks
+    until the socket is torn down by something outside the library. On a serving
+    stack that runs encode in the request path, that removes a worker until it
+    is restarted (HACK-01, High).
+  </p>
+  <p>
+    <code>image_from_chunk</code> gated the local-file branch on
+    <code>url.startswith("file")</code>, which matches any URL beginning with
+    the four letters <code>file</code>, not only the <code>file://</code>
+    scheme. A URL such as <code>file-collision.png</code> or
+    <code>file/../secret.png</code> was opened relative to the process working
+    directory, and the file handle was never closed (HACK-02, Medium). A data
+    URL with no comma raised <code>IndexError</code> from
+    <code>split(",")[1]</code>, and an empty payload failed deep in PIL. The
+    experimental tokenize handlers only convert <code>ValueError</code> on the
+    request-normalization path, so the <code>IndexError</code> surfaced as an
+    unhandled 500 (HACK-03, Low).
+  </p>
+  <p>
+    All three were fixed in PR 308: <code>download_image</code> takes a
+    <code>timeout</code> that defaults to 10 seconds and is overridable through
+    <code>MISTRAL_COMMON_IMAGE_DOWNLOAD_TIMEOUT</code>; the local-file branch
+    requires <code>file://</code> and opens inside a <code>with</code> block;
+    the data URL is split with <code>partition</code> and raises a typed error
+    when there is no payload. <code>Audio.from_url</code> carries the same
+    missing-timeout pattern and was left out of PR 308 as follow-up
+    (HACK-04, Informational). The rest of the detail is chapters 3 through 5.
+  </p>
+
+  <h3>1.3 &nbsp; How this review was done</h3>
+  <p>
+    Line-by-line read of image URL loading at
+    <code>f469a42770517baafec6d688abc4a6f39250c447</code>, following the encode
+    path from <code>ImageEncoder.__call__</code> to the network. The read and
+    the checks covered:
+  </p>
+  <ul>
+    <li><code>image_from_chunk</code> scheme dispatch: the <code>data:image</code>, <code>file</code>, and <code>http</code> branches.</li>
+    <li><code>download_image</code> and its <code>requests.get</code> call.</li>
+    <li>The experimental app in <code>src/mistral_common/experimental/app/routers.py</code>: which exceptions become an HTTP status, and which escape.</li>
+    <li><code>Audio.from_url</code> in <code>src/mistral_common/tokens/tokenizers/audio.py</code> for the same pattern.</li>
+    <li>Direct probes on a worktree of the parent (<code>f469a42</code>) and the merged commit (<code>8909d36</code>): a mocked <code>requests.get</code> to read the call kwargs, a malformed data URL, and a bare <code>file</code> name resolved against the working directory.</li>
+    <li>Execution of <code>tests/test_image.py</code> on the merged commit (52 passed with the opencv extra).</li>
+  </ul>
+  <p>No fuzz harness was run. No standalone static analyzer was run. See chapters 6 and 7.</p>
+
+  <h2>2 &nbsp; Scoring (BVSS)</h2>
+  <p>
+    Each finding gets a BVSS vector. Exploitability is Attack Origin, Attack
+    Cost, and Attack Complexity. Impact is Confidentiality, Integrity,
+    Availability, Deposit, and Yield. The coefficient is Reversibility
+    times Scope. The printed score is min(10, E * I * C * 10), rounded up
+    to one decimal.
+  </p>
+  <p class="mono">S = min(10, E * I * C * 10)</p>
+
+  <h3>2.1 &nbsp; Exploitability</h3>
+  <p>E is the product of Attack Origin (AO), Attack Cost (AC), and Attack Complexity (AX).</p>
+  <table class="grid keep">
+    <thead><tr><th>Metric</th><th>Value</th><th>Numeric</th></tr></thead>
+    <tbody>
+      <tr><td>Attack Origin (AO)</td><td>Arbitrary (AO:A) / Specific (AO:S)</td><td>1 / 0.2</td></tr>
+      <tr><td>Attack Cost (AC)</td><td>Low / Medium / High</td><td>1 / 0.67 / 0.33</td></tr>
+      <tr><td>Attack Complexity (AX)</td><td>Low / Medium / High</td><td>1 / 0.67 / 0.33</td></tr>
+    </tbody>
+  </table>
+  <p>AO:A means any request can carry the input. AC is cost relative to one request. AX is conditions beyond the attacker.</p>
+
+  <h3>2.2 &nbsp; Impact</h3>
+  <p>
+    Confidentiality (C), Integrity (I), Availability (A), Deposit (D), and Yield (Y).
+    Integrity and Availability exclude impact already counted under Deposit or Yield.
+  </p>
+  <table class="grid keep">
+    <thead><tr><th></th><th>None</th><th>Low</th><th>Medium</th><th>High</th><th>Critical</th></tr></thead>
+    <tbody>
+      <tr><td>C / I / A / D / Y</td><td>0</td><td>0.25</td><td>0.5</td><td>0.75</td><td>1</td></tr>
+    </tbody>
+  </table>
+  <p class="mono">I = max(mI) + (sum(mI) - max(mI)) / 4</p>
+
+  <h3>2.3 &nbsp; Severity coefficient</h3>
+  <table class="grid keep">
+    <thead><tr><th>Coefficient</th><th>Value</th><th>Numeric</th></tr></thead>
+    <tbody>
+      <tr><td>Reversibility (R)</td><td>None / Partial / Full</td><td>1 / 0.5 / 0.25</td></tr>
+      <tr><td>Scope (S)</td><td>Changed / Unchanged</td><td>1.25 / 1</td></tr>
+    </tbody>
+  </table>
+  <p class="mono">C = R * S</p>
+  <table class="grid keep">
+    <thead><tr><th>Band</th><th>Score</th></tr></thead>
+    <tbody>
+      <tr><td>Critical</td><td>9.0 - 10.0</td></tr>
+      <tr><td>High</td><td>7.0 - 8.9</td></tr>
+      <tr><td>Medium</td><td>4.5 - 6.9</td></tr>
+      <tr><td>Low</td><td>2.0 - 4.4</td></tr>
+      <tr><td>Informational</td><td>0.0 - 1.9</td></tr>
+    </tbody>
+  </table>
+  <p>
+    HACK-01 sets A:H because a single attacker-controlled URL removes an encode
+    worker for as long as the peer holds the connection open, with no cost
+    beyond one request. HACK-02 sets C:M because a name that starts with
+    <code>file</code> opens a working-directory file into the image pipeline,
+    and A:L for the leaked handle; the confidentiality payoff needs a decodable
+    image at the resolved path, which is why exploitability stays AX:L on the
+    open itself. HACK-03 sets A:L: the malformed data URL is a per-request 500,
+    not a persistent outage. HACK-04 is Informational: it names the same
+    missing-timeout pattern in <code>Audio.from_url</code>, which PR 308 left
+    out of scope.
+  </p>
+
+  <h3>2.4 &nbsp; Scope</h3>
+  <p>Code repository:</p>
+  <p><strong>1. mistralai/mistral-common image URL loading</strong></p>
+  <ul>
+    <li>Repository: mistralai/mistral-common.</li>
+    <li>Reviewed commit: <code>f469a42770517baafec6d688abc4a6f39250c447</code> (parent of the fix).</li>
+    <li>Fix commit: <code>8909d365f7acd7675459641a71144ca99d7d3243</code> (PR 308, merged 21 September 2026).</li>
+  </ul>
+  <p>Files in scope:</p>
+  <ul>
+    <li><code>src/mistral_common/image.py</code></li>
+    <li><code>src/mistral_common/tokens/tokenizers/image.py</code></li>
+    <li><code>src/mistral_common/experimental/app/routers.py</code></li>
+    <li><code>src/mistral_common/tokens/tokenizers/audio.py</code> (HACK-04)</li>
+    <li><code>tests/test_image.py</code> (executed on the merged commit)</li>
+  </ul>
+  <p>Out of scope:</p>
+  <ul>
+    <li>The rest of the tokenizer, model artifacts, and integrations.</li>
+    <li>Code after <code>8909d365f7acd7675459641a71144ca99d7d3243</code>.</li>
+    <li>Third-party libraries (requests, Pillow) except how this code calls them.</li>
+  </ul>
+
+  <h2>3 &nbsp; Findings overview</h2>
+  <table class="grid keep">
+    <thead><tr><th>Critical</th><th>High</th><th>Medium</th><th>Low</th><th>Informational</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">0</td>
+        <td class="num">1</td>
+        <td class="num">1</td>
+        <td class="num">1</td>
+        <td class="num">1</td>
+      </tr>
+    </tbody>
+  </table>
+  <table class="grid">
+    <thead><tr><th>Security analysis</th><th>Risk level</th><th>Remediation</th></tr></thead>
+    <tbody>
+      <tr><td>(HACK-01) DOWNLOAD_IMAGE CALLS REQUESTS.GET WITH NO TIMEOUT ON THE PUBLIC ENCODE PATH</td><td>High (7.5)</td><td>Remediated (#308)</td></tr>
+      <tr><td>(HACK-02) IMAGE_FROM_CHUNK TREATS ANY "FILE" PREFIX AS A LOCAL PATH AND LEAKS THE HANDLE</td><td>Medium (5.7)</td><td>Remediated (#308)</td></tr>
+      <tr><td>(HACK-03) MALFORMED DATA URL RAISES INDEXERROR AND ESCAPES AS AN UNHANDLED 500</td><td>Low (2.5)</td><td>Remediated (#308)</td></tr>
+      <tr><td>(HACK-04) AUDIO.FROM_URL DOWNLOADS WITH NO TIMEOUT</td><td>Informational (0.0)</td><td>Open (follow-up)</td></tr>
+    </tbody>
+  </table>
+
+
+  <h2>4 &nbsp; Findings</h2>
+
+<article class="finding" id="HACK-01">
+  <div class="finding-head">
+    <h3 class="finding-id">4.1 (HACK-01) DOWNLOAD_IMAGE CALLS REQUESTS.GET WITH NO TIMEOUT ON THE PUBLIC ENCODE PATH</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag high">High (7.5)</span><span class="finding-tag">image URL loading</span><span class="finding-tag">Availability / DoS</span><span class="finding-tag proof">Remediated</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p><code>download_image</code> in <code>src/mistral_common/image.py</code> issues <code>requests.get(url, headers=headers)</code> with no <code>timeout</code>. requests applies no default timeout, so the call blocks until the connection is closed by the peer or by the operating system. The URL comes from an <code>ImageURLChunk</code>, which is request content on the encode path: <code>ImageEncoder.__call__</code> to <code>image_from_chunk</code> to <code>download_image</code>, reached by <code>MistralTokenizer.encode_chat_completion</code>. vLLM and the Transformers <code>MistralCommonBackend</code> call that method on user requests.</p>
+  <p>A client that sends an image URL pointing at a server that accepts the TCP connection and then withholds the response body holds the encode worker on that request. On a serving stack that runs encode inline, the worker is unavailable until it is restarted or killed. Cost to the attacker is one request; no authentication beyond whatever the tokenize endpoint already requires.</p>
+  <div class="kicker">Code location</div>
+  <p class="loc">Listing 1: src/mistral_common/image.py (Lines 12, 21-32) at f469a42</p>
+  <div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">12</td><td class="src">def download_image(url: str) -&gt; Image.Image:</td></tr><tr><td class="ln">21</td><td class="src">    headers = {"User-Agent": f"mistral-common/{__version__}"}</td></tr><tr><td class="ln">22</td><td class="src">    try:</td></tr><tr><td class="ln">23</td><td class="src">        # Make a request to download the image</td></tr><tr><td class="ln">24</td><td class="src">        response = requests.get(url, headers=headers)</td></tr><tr><td class="ln">25</td><td class="src">        response.raise_for_status()  # Raise an error for bad responses (4xx, 5xx)</td></tr><tr><td class="ln">26</td><td class="src"></td></tr><tr><td class="ln">27</td><td class="src">        # Convert the image content to a PIL Image</td></tr><tr><td class="ln">28</td><td class="src">        img = Image.open(io.BytesIO(response.content))</td></tr><tr><td class="ln">29</td><td class="src">        return img</td></tr><tr><td class="ln">30</td><td class="src"></td></tr><tr><td class="ln">31</td><td class="src">    except requests.exceptions.RequestException as e:</td></tr><tr><td class="ln">32</td><td class="src">        raise RuntimeError(f"Error downloading the image from {url}: {e}.")</td></tr></tbody></table></div>
+  <p class="loc">Listing 2: src/mistral_common/tokens/tokenizers/image.py (Lines 72-83) at f469a42</p>
+  <div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">72</td><td class="src">    if isinstance(chunk, ImageChunk):</td></tr><tr><td class="ln">73</td><td class="src">        return chunk.image</td></tr><tr><td class="ln">74</td><td class="src">    if chunk.get_url().startswith("data:image"):</td></tr><tr><td class="ln">75</td><td class="src">        data = chunk.get_url().split(",")[1]</td></tr><tr><td class="ln">76</td><td class="src">        image_data = base64.b64decode(data)</td></tr><tr><td class="ln">77</td><td class="src">        return Image.open(BytesIO(image_data))</td></tr><tr><td class="ln">78</td><td class="src">    if chunk.get_url().startswith("file"):</td></tr><tr><td class="ln">79</td><td class="src">        return Image.open(open(chunk.get_url().replace("file://", ""), "rb"))</td></tr><tr><td class="ln">80</td><td class="src">    if chunk.get_url().startswith("http"):</td></tr><tr><td class="ln">81</td><td class="src">        return download_image(chunk.get_url())</td></tr><tr><td class="ln">82</td><td class="src"></td></tr><tr><td class="ln">83</td><td class="src">    raise RuntimeError(f"Unsupported image url scheme {chunk.get_url()}")</td></tr></tbody></table></div>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>On a worktree of <code>f469a42</code>, patch <code>mistral_common.image.requests.get</code> with a mock and call <code>image_from_chunk(ImageURLChunk(image_url="http://example.invalid/x.png"))</code>.</li>
+    <li>The recorded call is <code>requests.get('http://example.invalid/x.png', headers={'User-Agent': 'mistral-common/1.11.7'})</code>. There is no <code>timeout</code> keyword, so against a real slow server the call does not return.</li>
+    <li>On the merged commit <code>8909d36</code> the same probe records <code>timeout=10.0</code> in the kwargs.</li>
+  </ol>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:N/A:H/D:N/Y:N/R:N/S:U (7.5)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Pass a <code>timeout</code> to <code>requests.get</code>. Make it configurable so a heavy image pipeline can raise the cap without threading a parameter through the tokenizer, and give a clear error when it fires.</p>
+  <div class="kicker">Remediation plan</div>
+  <p>Remediated in PR 308 (<code>8909d36</code>). <code>download_image(url, timeout)</code> resolves <code>timeout</code> from <code>MISTRAL_COMMON_IMAGE_DOWNLOAD_TIMEOUT</code> when <code>None</code> (default 10 seconds), passes it to <code>requests.get</code>, and on <code>requests.exceptions.Timeout</code> raises a message naming both the <code>timeout</code> argument and the environment variable.</p>
+</article>
+
+<article class="finding" id="HACK-02">
+  <div class="finding-head">
+    <h3 class="finding-id">4.2 (HACK-02) IMAGE_FROM_CHUNK TREATS ANY "FILE" PREFIX AS A LOCAL PATH AND LEAKS THE HANDLE</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag medium">Medium (5.7)</span><span class="finding-tag">image URL loading</span><span class="finding-tag">Scheme confusion / fd leak</span><span class="finding-tag proof">Remediated</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p><code>image_from_chunk</code> gated the local-file branch on <code>chunk.get_url().startswith("file")</code>. That matches any URL whose first four characters are <code>file</code>, not only the <code>file://</code> scheme. <code>replace("file://", "")</code> is a no-op when there is no <code>file://</code> prefix, so a URL such as <code>file-collision.png</code> is passed straight to <code>open()</code> and resolved against the process working directory. A URL such as <code>file/../secret.png</code> resolves through the working directory as well. The handle from the inner <code>open(...)</code> is passed to <code>Image.open</code> and never closed.</p>
+  <p>The intended behavior is that only <code>file://</code> URIs load a local file and any other unknown scheme raises the unsupported-scheme error. Because the guard is a prefix test on the bare word, a request whose image URL happens to start with <code>file</code> reads a working-directory file into the image pipeline when a decodable image sits at the resolved path, and leaks a file descriptor on every such call.</p>
+  <div class="kicker">Code location</div>
+  <p class="loc">See Listing 2 (src/mistral_common/tokens/tokenizers/image.py Lines 78-79 at f469a42): the <code>startswith("file")</code> branch and the unclosed <code>open()</code>.</p>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>On a worktree of <code>f469a42</code>, write a small PNG to the process working directory as <code>file-collision.png</code>.</li>
+    <li>Call <code>image_from_chunk(ImageURLChunk(image_url="file-collision.png"))</code>. It returns the decoded image (size <code>(2, 2)</code> in the probe), so the bare name was opened as a local file rather than rejected.</li>
+    <li>On the merged commit <code>8909d36</code> the same call raises <code>ValueError: Unsupported image url scheme file-collision.png</code>.</li>
+  </ol>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:M/I:N/A:L/D:N/Y:N/R:N/S:U (5.7)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Require the <code>file://</code> prefix before treating a URL as a local path, so bare names fall through to the unsupported-scheme error. Open the file inside a <code>with</code> block and force the pixels to load before the block closes.</p>
+  <div class="kicker">Remediation plan</div>
+  <p>Remediated in PR 308 (<code>8909d36</code>). The branch is now <code>url.startswith("file://")</code>, opens inside <code>with open(url.removeprefix("file://"), "rb") as file</code>, calls <code>image.load()</code> before the handle closes, and bare names reach <code>raise ValueError(f"Unsupported image url scheme {url}")</code>.</p>
+</article>
+
+<article class="finding" id="HACK-03">
+  <div class="finding-head">
+    <h3 class="finding-id">4.3 (HACK-03) MALFORMED DATA URL RAISES INDEXERROR AND ESCAPES AS AN UNHANDLED 500</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag low">Low (2.5)</span><span class="finding-tag">image URL loading</span><span class="finding-tag">Error handling</span><span class="finding-tag proof">Remediated</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>For a <code>data:image</code> URL, <code>image_from_chunk</code> ran <code>chunk.get_url().split(",")[1]</code>. A data URL with no comma, for example <code>data:image/png;base64</code>, makes <code>split(",")</code> return a one-element list, and the index raises <code>IndexError</code>. An empty payload, <code>data:image/png;base64,</code>, passes an empty string to <code>base64.b64decode</code> and then fails inside PIL.</p>
+  <p>The experimental tokenize server (<code>src/mistral_common/experimental/app/routers.py</code>) only wraps the OpenAI request conversion in <code>except (ValidationError, ValueError)</code>. The call to <code>encode_chat_completion</code> that reaches <code>image_from_chunk</code> is not wrapped, and there is no application-level exception handler, so an <code>IndexError</code> from a bad data URL is an unhandled 500 rather than a client error. The exception type is also wrong: the function documents unsupported input as its own error family, not a raw <code>IndexError</code> from a list index.</p>
+  <div class="kicker">Code location</div>
+  <p class="loc">See Listing 2 (src/mistral_common/tokens/tokenizers/image.py Lines 74-76 at f469a42): the <code>split(",")[1]</code> on the data URL branch.</p>
+  <p class="loc">Listing 3: src/mistral_common/experimental/app/routers.py (Lines 34-52) at f469a42</p>
+  <div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">34</td><td class="src">@tokenize_router.post("/")</td></tr><tr><td class="ln">35</td><td class="src">async def tokenize_request(</td></tr><tr><td class="ln">36</td><td class="src">    request: ChatCompletionRequest | OpenAIChatCompletionRequest,</td></tr><tr><td class="ln">37</td><td class="src">    settings: Annotated[Settings, Depends(get_settings)],</td></tr><tr><td class="ln">38</td><td class="src">) -&gt; list[int]:</td></tr><tr><td class="ln">39</td><td class="src">    r"""Tokenize a chat completion request."""</td></tr><tr><td class="ln">40</td><td class="src">    if isinstance(request, OpenAIChatCompletionRequest):</td></tr><tr><td class="ln">41</td><td class="src">        try:</td></tr><tr><td class="ln">42</td><td class="src">            request.drop_extra_fields()</td></tr><tr><td class="ln">43</td><td class="src">            request = ChatCompletionRequest.from_openai(**request.model_dump())</td></tr><tr><td class="ln">44</td><td class="src">        except (ValidationError, ValueError) as e:</td></tr><tr><td class="ln">45</td><td class="src">            raise HTTPException(status_code=400, detail=str(e))</td></tr><tr><td class="ln">46</td><td class="src"></td></tr><tr><td class="ln">47</td><td class="src">    if request.messages == []:</td></tr><tr><td class="ln">48</td><td class="src">        raise HTTPException(status_code=400, detail="Messages list cannot be empty.")</td></tr><tr><td class="ln">49</td><td class="src"></td></tr><tr><td class="ln">50</td><td class="src">    tokenized = settings.tokenizer.encode_chat_completion(request)</td></tr><tr><td class="ln">51</td><td class="src">    assert isinstance(tokenized, Tokenized), type(tokenized)</td></tr><tr><td class="ln">52</td><td class="src">    return tokenized.tokens</td></tr></tbody></table></div>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>On a worktree of <code>f469a42</code>, call <code>image_from_chunk(ImageURLChunk(image_url="data:image/png;base64"))</code>.</li>
+    <li>It raises <code>IndexError: list index out of range</code> from <code>split(",")[1]</code>. Because line 50 above is not wrapped and no handler is registered, that surfaces as a 500.</li>
+    <li>On the merged commit <code>8909d36</code> the same input raises <code>ValueError</code> with the message <code>Invalid image data URL ...: expected a base64 payload after a comma.</code></li>
+  </ol>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:N/A:L/D:N/Y:N/R:N/S:U (2.5)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Split the data URL on the first comma with <code>partition</code> and raise a typed error when there is no payload, so a malformed data URL is a defined exception the caller can map to a 4xx instead of an opaque <code>IndexError</code>.</p>
+  <div class="kicker">Remediation plan</div>
+  <p>Remediated in PR 308 (<code>8909d36</code>). The branch uses <code>_, _, data = url.partition(",")</code> and raises <code>ValueError</code> when <code>data</code> is empty, covering both the missing comma and the empty payload. A new <code>ImageDecodeException</code> was added for decode failures.</p>
+</article>
+
+<article class="finding" id="HACK-04">
+  <div class="finding-head">
+    <h3 class="finding-id">4.4 (HACK-04) AUDIO.FROM_URL DOWNLOADS WITH NO TIMEOUT</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag info">Informational (0.0)</span><span class="finding-tag">audio URL loading</span><span class="finding-tag">Availability / follow-up</span><span class="finding-tag">OPEN</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p><code>Audio.from_url</code> in <code>src/mistral_common/tokens/tokenizers/audio.py</code> downloads with <code>requests.get(url)</code> and no <code>timeout</code>, the same pattern HACK-01 fixes for images. Audio URL content reaches this on the same request-driven path when a request carries an <code>AudioURLChunk</code> with an <code>http</code> or <code>https</code> URL. Assessed as its own finding, the availability impact matches HACK-01. It is recorded here as Informational because PR 308 scoped itself to image loading and flagged the audio timeout as follow-up in issue 307. The audio grammar differs (base64, file URI, http), so a fix is a separate change, not a line moved from the image patch.</p>
+  <div class="kicker">Code location</div>
+  <p class="loc">Listing 4: src/mistral_common/tokens/tokenizers/audio.py (Lines 96-120) at 8909d36</p>
+  <div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">96</td><td class="src">    @staticmethod</td></tr><tr><td class="ln">97</td><td class="src">    def from_url(url: str, strict: bool = True) -&gt; "Audio":</td></tr><tr><td class="ln">98</td><td class="src">        r"""Create an Audio instance from a URL.</td></tr><tr><td class="ln">112</td><td class="src">        """</td></tr><tr><td class="ln">113</td><td class="src">        try:</td></tr><tr><td class="ln">114</td><td class="src">            response = _requests_lib.get(url)</td></tr><tr><td class="ln">115</td><td class="src">            response.raise_for_status()</td></tr><tr><td class="ln">116</td><td class="src">            return Audio.from_bytes(response.content, strict=strict)</td></tr><tr><td class="ln">117</td><td class="src">        except _requests_lib.RequestException as e:  # Something went wrong with the request.</td></tr><tr><td class="ln">118</td><td class="src">            raise ValueError(f"Failed to download audio from URL: {url}") from e</td></tr><tr><td class="ln">119</td><td class="src">        except Exception as e:  # Something went wrong with the audio file.</td></tr><tr><td class="ln">120</td><td class="src">            raise ValueError(f"Failed to create Audio instance from URL: {url} .") from e</td></tr></tbody></table></div>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:N/A:N/D:N/Y:N/R:N/S:U (0.0)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Give <code>Audio.from_url</code> the same timeout treatment as <code>download_image</code>: a configurable timeout with a default, and a clear error when it fires.</p>
+  <div class="kicker">Remediation plan</div>
+  <p>Open. Out of scope for PR 308, flagged in issue 307 as follow-up.</p>
+</article>
+
+<h2>5 &nbsp; Recommendations</h2>
+  <p>
+    Same order as chapter 4, grouped by band. Each row is the change for that
+    HACK id. HACK-01 through HACK-03 are remediated in PR 308 (<code>8909d36</code>);
+    HACK-04 is open.
+  </p>
+  <h3>High</h3>
+<table class="grid recs">
+<thead><tr><th>ID</th><th>Risk</th><th>Recommendation</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td class="num"><a href="#HACK-01">HACK-01</a></td><td>High (7.5)</td><td>Pass a configurable <code>timeout</code> to <code>requests.get</code> in <code>download_image</code>, defaulting through <code>MISTRAL_COMMON_IMAGE_DOWNLOAD_TIMEOUT</code>, and raise a clear error when it fires.</td><td>Remediated (#308)</td></tr>
+</tbody>
+</table>
+  <h3>Medium</h3>
+<table class="grid recs">
+<thead><tr><th>ID</th><th>Risk</th><th>Recommendation</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td class="num"><a href="#HACK-02">HACK-02</a></td><td>Medium (5.7)</td><td>Require the <code>file://</code> prefix for the local-file branch so bare names fall through to the unsupported-scheme error, and open the file in a <code>with</code> block with <code>load()</code> before close.</td><td>Remediated (#308)</td></tr>
+</tbody>
+</table>
+  <h3>Low</h3>
+<table class="grid recs">
+<thead><tr><th>ID</th><th>Risk</th><th>Recommendation</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td class="num"><a href="#HACK-03">HACK-03</a></td><td>Low (2.5)</td><td>Split the data URL with <code>partition</code> and raise a typed error on an empty payload so callers can map it to a 4xx.</td><td>Remediated (#308)</td></tr>
+</tbody>
+</table>
+  <h3>Informational</h3>
+<table class="grid recs">
+<thead><tr><th>ID</th><th>Risk</th><th>Recommendation</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td class="num"><a href="#HACK-04">HACK-04</a></td><td>Informational (0.0)</td><td>Apply the same configurable timeout to <code>Audio.from_url</code>.</td><td>Open (follow-up)</td></tr>
+</tbody>
+</table>
+
+  <h2 id="ch6">6 &nbsp; Fuzz testing</h2>
+<p>
+  No fuzz harness was run for this review. The scheme dispatch in
+  <code>image_from_chunk</code> and the <code>requests.get</code> call in
+  <code>download_image</code> were checked by reading the sources and by direct
+  probes on the parent and merged trees. <code>tests/test_image.py</code> was
+  executed on the merged commit (52 passed with the opencv extra), which
+  includes the PR 308 regression cases for the malformed data URL, the bare
+  file name, the <code>file://</code> URI, and the timeout reaching
+  <code>requests.get</code>.
+</p>
+
+<h2 id="ch7">7 &nbsp; Static analysis</h2>
+<p>
+  No standalone static analyzer was run by Hackerbane on this tree. The
+  timeout, the scheme prefix test, and the data URL split were checked by
+  reading the sources and are filed as HACK ids. The repository's own
+  <code>ruff</code> and <code>mypy</code> gates run in PR CI and passed on the
+  changed files; that is the project's tooling, not a separate Hackerbane run.
+</p>
+
+<h2 id="ch8">8 &nbsp; Remediation record</h2>
+<p>Report date 21 September 2026. PR 308 merged as <code>8909d36</code> on 21 September 2026. HACK-01, HACK-02, and HACK-03 are fixed in that commit and confirmed against the merged tree. HACK-04 is open.</p>
+<table class="grid">
+  <thead><tr><th>Date</th><th>IDs</th><th>Commit / statement</th><th>Independent confirm</th><th>Merge</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>09/21/2026</td>
+      <td>HACK-01, HACK-02, HACK-03</td>
+      <td><code>8909d36</code> (PR 308). Timeout added and default resolved from the environment; <code>file://</code> required and the handle closed; data URL split with <code>partition</code> raising a typed error.</td>
+      <td>Yes. Probes on parent and merged trees; tests/test_image.py 52 passed.</td>
+      <td>Merged</td>
+    </tr>
+    <tr>
+      <td>09/21/2026</td>
+      <td>HACK-04</td>
+      <td>Open. <code>Audio.from_url</code> still calls <code>requests.get</code> with no timeout. Out of scope for PR 308, flagged in issue 307 as follow-up.</td>
+      <td>Yes. Read at 8909d36.</td>
+      <td>Open</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="ch9">9 &nbsp; Exhibit B</h2>
+<p>
+  Severity words for this Assessment Report, plus the as-is cap.
+  Services agreement terms apply when one exists.
+</p>
+<div class="caps">
+  <p>All services, the assessment report, work product, or other materials are provided "as is" and "as available" and with all faults and defects without warranty of any kind. To the maximum extent permitted under applicable law, Hackerbane disclaims all warranties, express, implied, or statutory, including merchantability, fitness for a particular purpose, title, and non-infringement. Hackerbane makes no warranty that the services or the report will meet any person's requirements, achieve any intended result, be secure, accurate, complete, free of harmful code, or error-free, or that any error can or will be corrected.</p>
+  <p>No third party is a beneficiary of this report. This report is not financial, tax, legal, or regulatory advice.</p>
+</div>
+<h3>Severity words used in the Report</h3>
+<table class="grid keep">
+  <tbody>
+      <tr><th>Critical</th><td>Funds or safety, exploitable as scoped. An attacker with the access the threat model grants can take value or break a safety property now.</td></tr>
+      <tr><th>High</th><td>Serious, less immediate than critical. Exploitable with a precondition that is realistic but not free: a specific role, a market state, a second bug.</td></tr>
+      <tr><th>Medium</th><td>Bounded loss or a broken assumption that does not yet have an exploit path in scope. Fix before the next release.</td></tr>
+      <tr><th>Low</th><td>Defense in depth. No direct loss path today; removes a step from a future one.</td></tr>
+      <tr><th>Informational</th><td>An observation with no security impact as scoped. Hygiene, clarity, or a note for the next reviewer.</td></tr>
+  </tbody>
+</table>
+
+<div class="cover-foot"  style="margin-top:24px">
+  <a href="https://hackerbane.com">hackerbane.com</a>
+  <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off-->
+  <span>HACK-AR-2026-MISTRAL-COMMON-IMAGE-URL</span>
+</div>
+
+</div>
+<aside class="hb-cta" aria-label="Request a security audit">
+  <p class="hb-cta-k">Work with Hackerbane</p>
+  <h2>Deploying AI agents, tool-calling, or inference infrastructure?</h2>
+  <p>Send the repository and target launch date for a written scope and fixed quote within two business days. Focused PR reviews start at $5,000; full audits start at $18,000.</p>
+  <div class="hb-cta-actions">
+    <a class="hb-cta-btn" href="https://hackerbane.com/request?from=report-mistral-common-image-url">Request an audit</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/ai">AI security audits</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/downloads/hackerbane-security-and-confidentiality.pdf">Security &amp; Confidentiality Brief (PDF)</a>
+  </div>
+</aside>
+</body>
+</html>

@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Baseten Truss security audit | Hackerbane</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <meta name="description" content="Security audit of Baseten Truss image builds. A quote in a download URL breaks out of the argument and runs extra commands during docker build.">
+  <link rel="canonical" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-baseten-truss.html">
+  <link rel="alternate" hreflang="en" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-baseten-truss.html">
+  <link rel="alternate" hreflang="x-default" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-baseten-truss.html">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Hackerbane">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Baseten Truss security audit | Hackerbane">
+  <meta property="og:description" content="Security audit of Baseten Truss image builds. A quote in a download URL breaks out of the argument and runs extra commands during docker build.">
+  <meta property="og:url" content="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-baseten-truss.html">
+  <meta property="og:image" content="https://hackerbane.com/og?title=Baseten%20Truss%20security%20audit">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Baseten Truss security audit | Hackerbane">
+  <meta property="article:published_time" content="2026-09-07">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Baseten Truss security audit | Hackerbane">
+  <meta name="twitter:description" content="Security audit of Baseten Truss image builds. A quote in a download URL breaks out of the argument and runs extra commands during docker build.">
+  <meta name="twitter:image" content="https://hackerbane.com/og?title=Baseten%20Truss%20security%20audit">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","name":"Baseten Truss external_data Dockerfile","headline":"Baseten Truss external_data Dockerfile","abstract":"Security audit of Baseten Truss image builds. A quote in a download URL breaks out of the argument and runs extra commands during docker build.","description":"Security audit of Baseten Truss image builds. A quote in a download URL breaks out of the argument and runs extra commands during docker build.","url":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-baseten-truss.html","datePublished":"2026-09-07","inLanguage":"en","author":{"@id":"https://hackerbane.com/#organization"},"publisher":{"@id":"https://hackerbane.com/#organization"},"mainEntityOfPage":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-baseten-truss.html"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://hackerbane.com"},{"@type":"ListItem","position":2,"name":"Audit reports","item":"https://hackerbane.com/reports"},{"@type":"ListItem","position":3,"name":"Baseten Truss external_data Dockerfile","item":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-baseten-truss.html"}]}</script>
+  <style id="hb-hire-css">
+    .hb-hire { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; font-size: 10.5pt; line-height: 1.4; text-align: center; background: #0c0e0d; color: #f3f4f1; padding: 12px 16px; }
+    .hb-hire a { color: #c9a45c; }
+    .hb-cta { max-width: 210mm; margin: 28px auto 0; padding: 22px 24px; background: #0c0e0d; color: #f3f4f1; border: 1px solid #2b2c29; border-top: 2px solid #d4b46a; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; }
+    .hb-cta-k { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 8pt; letter-spacing: 0.14em; text-transform: uppercase; color: #d4b46a; margin: 0 0 6px; }
+    .hb-cta h2 { margin: 0 0 8px; font-size: 15pt; font-weight: 600; color: #f3f4f1; border: 0; padding: 0; }
+    .hb-cta p { margin: 0 0 14px; font-size: 10pt; color: #c5c7c1; max-width: 64ch; }
+    .hb-cta-actions { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+    .hb-cta-btn { display: inline-block; background: #d4b46a; color: #050505 !important; font-weight: 600; font-size: 9.5pt; padding: 9px 16px; text-decoration: none; border-radius: 4px; }
+    .hb-cta-link { color: #d4b46a !important; font-size: 9.5pt; text-decoration: underline; }
+    @media print { .hb-hire, .hb-cta { display: none !important; } }
+  </style>
+  <style>
+    @font-face {
+      font-family: Manrope;
+      font-style: normal;
+      font-weight: 200 800;
+      font-display: swap;
+      src: url("/fonts/manrope-latin-wght.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-500.woff2") format("woff2");
+    }
+    :root {
+      --paper: #050505;
+      --ink: #f3f4f1;
+      --sheet: #f3f4f1;
+      --sheet-ink: #141714;
+      --rule: #3a3b38;
+      --brass: #d4b46a;
+      --proof: #7eb8a6;
+      --lake: #f2a3a3;
+      --vellum: #141414;
+      --muted: color-mix(in srgb, var(--sheet-ink) 56%, transparent);
+      --panel: color-mix(in srgb, var(--sheet-ink) 6%, var(--sheet));
+      --code: color-mix(in srgb, var(--sheet-ink) 8%, var(--sheet));
+    }
+
+    @page {
+      size: A4;
+      margin: 14mm 16mm 16mm 16mm;
+      background: var(--sheet);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--sheet);
+      color: var(--sheet-ink);
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10pt;
+      line-height: 1.48;
+      font-weight: 400;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    h1, h2, .wordmark, .article-title, .cover-kicker, .finding-id {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .mono, .doc-id, .field-label, table.meta th,
+    .page-head, .cover-foot, .kicker, .sev, .loc,
+    table.grid th, .toc-num, .stat-label, .finding-tag {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    .seal-css {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      flex: 0 0 52px;
+      border: 2px solid currentColor;
+      box-sizing: border-box;
+    }
+    .seal-css .stem {
+      position: absolute;
+      top: 8px;
+      width: 6px;
+      height: 30px;
+      background: currentColor;
+    }
+    .seal-css .stem.l { left: 10px; }
+    .seal-css .stem.r { right: 10px; }
+    .seal-css .bar {
+      position: absolute;
+      top: 24px;
+      left: 6px;
+      width: 36px;
+      height: 2px;
+      background: currentColor;
+    }
+    .seal-css .tick {
+      position: absolute;
+      top: 10px;
+      left: 18px;
+      width: 2px;
+      height: 15px;
+      background: var(--brass);
+    }
+
+    .lockup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .wordmark {
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+    }
+    .lockup-org {
+      margin-left: auto;
+    }
+    .lockup-org svg {
+      display: block;
+      height: 22px;
+      width: auto;
+      color: currentColor;
+    }
+    .lockup-org .report-org-eye { fill: #76b900; }
+
+    .cover {
+      margin: -12mm -16mm 0;
+      padding: 16mm 18mm 14mm;
+      background: var(--paper);
+      color: var(--ink);
+      --muted: color-mix(in srgb, var(--ink) 56%, transparent);
+      min-height: 265mm;
+      display: flex;
+      flex-direction: column;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .cover-kicker {
+      font-size: 8.5pt;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin: 18mm 0 10px;
+      color: var(--brass);
+    }
+
+    .cover h1 {
+      font-size: 30pt;
+      line-height: 1.08;
+      margin: 0 0 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .cover-lede {
+      max-width: 62ch;
+      font-size: 11.5pt;
+      line-height: 1.4;
+      margin: 0 0 22px;
+      color: color-mix(in srgb, var(--ink) 78%, transparent);
+    }
+    .cover-lede code {
+      font-size: 10.5pt;
+      letter-spacing: 0;
+      color: inherit;
+    }
+
+    .cover code {
+      background: none;
+      padding: 0;
+      color: inherit;
+    }
+
+    .counts {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin: 0 0 22px;
+    }
+    .count {
+      background: var(--vellum);
+      border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      padding: 10px 8px 8px;
+      text-align: left;
+    }
+    .count .n {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 4px;
+      color: var(--ink);
+    }
+    .count .stat-label {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .count.lake { border-top: 3px solid var(--lake); }
+    .count.brass { border-top: 3px solid var(--brass); }
+    .count.muted { border-top: 3px solid var(--rule); }
+    .count.proof { border-top: 3px solid var(--proof); }
+
+    .cover-meta {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .cover-meta th,
+    .cover-meta td {
+      text-align: left;
+      vertical-align: bottom;
+      padding: 9px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      font-weight: 400;
+      color: var(--ink);
+    }
+    .cover-meta th {
+      width: 44mm;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .cover-meta a { color: var(--ink); }
+
+    .cover-foot {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 8pt;
+      color: var(--muted);
+    }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0 0 10px;
+      font-size: 7.5pt;
+      color: var(--muted);
+    }
+    .page-head .left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mini-seal {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      flex: 0 0 14px;
+      border: 1px solid var(--sheet-ink);
+    }
+    .mini-seal .stem {
+      position: absolute;
+      top: 2px;
+      width: 2px;
+      height: 8px;
+      background: var(--sheet-ink);
+    }
+    .mini-seal .stem.l { left: 3px; }
+    .mini-seal .stem.r { right: 3px; }
+    .mini-seal .bar {
+      position: absolute;
+      top: 6px;
+      left: 2px;
+      width: 8px;
+      height: 1px;
+      background: var(--sheet-ink);
+    }
+    .hair {
+      height: 1px;
+      background: var(--rule);
+      border: 0;
+      margin: 0 0 14px;
+    }
+
+    h2 {
+      font-size: 15pt;
+      line-height: 1.2;
+      margin: 16px 0 8px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+    h3 {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10.5pt;
+      font-weight: 700;
+      margin: 12px 0 6px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+    p { margin: 0 0 8px; }
+    a { color: var(--sheet-ink); }
+
+    .toc { list-style: none; margin: 0 0 16px; padding: 0; }
+    .toc li {
+      display: flex;
+      gap: 10px;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .toc-num { width: 14mm; font-size: 8pt; color: var(--muted); }
+
+    .callout {
+      background: var(--panel);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      page-break-inside: avoid;
+    }
+    .callout.lake { border-left: 3px solid var(--lake); }
+    .callout.proof { border-left: 3px solid var(--proof); }
+    .callout.brass { border-left: 3px solid var(--brass); }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .caps {
+      font-size: 8.6pt;
+      line-height: 1.42;
+      text-transform: uppercase;
+      background: var(--panel);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      border-left: 3px solid var(--brass);
+      padding: 12px 12px 10px;
+      margin: 8px 0 10px;
+    }
+    .caps p { margin: 0 0 8px; }
+    .caps p:last-child { margin: 0; }
+
+    table.grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 12px;
+      font-size: 9.5pt;
+    }
+    table.grid.keep { page-break-inside: avoid; }
+    table.grid th,
+    table.grid td {
+      border: 1px solid var(--rule);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+      font-weight: 400;
+      background: var(--sheet);
+    }
+    table.grid th {
+      background: var(--panel);
+      color: var(--muted);
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+    }
+    table.grid td.num { font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; }
+    table.grid thead th { width: auto; }
+
+    pre, code {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      letter-spacing: 0;
+    }
+    code {
+      font-size: 8.8pt;
+      background: var(--code);
+      padding: 0 3px;
+    }
+    pre {
+      background: var(--code);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      overflow-x: auto;
+      font-size: 8.2pt;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    pre code { background: none; padding: 0; }
+
+    .finding {
+      border: 1px solid var(--rule);
+      background: var(--sheet);
+      padding: 12px 14px 10px;
+      margin: 0 0 14px;
+    }
+    .finding-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: baseline;
+      margin: 0 0 6px;
+    }
+    .finding-id {
+      font-size: 13pt;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .finding-meta {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 0 0 8px;
+    }
+    .finding-tag {
+      font-size: 7.5pt;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--rule);
+      padding: 2px 7px;
+      color: var(--muted);
+    }
+    .finding-tag.high { color: var(--lake); border-color: var(--lake); }
+    .finding-tag.medium { color: var(--brass); border-color: var(--brass); }
+    .finding-tag.info { color: var(--muted); }
+    .finding-tag.proof { color: var(--proof); border-color: var(--proof); }
+    .kicker {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    .loc {
+      font-size: 8pt;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+
+    .keep { page-break-inside: avoid; }
+    .section-break { page-break-before: always; break-before: page; }
+    strong { font-weight: 700; }
+
+    .body-wrap {
+      margin: 0 auto;
+      padding: 12mm 16mm 16mm;
+      max-width: 210mm;
+      background: var(--sheet);
+    }
+
+    .cover + .page-head { margin-top: 14mm; }
+
+    @media screen {
+      html, body {
+        background: var(--paper);
+        padding: 32px 16px 64px;
+      }
+      .body-wrap {
+        box-shadow: 0 28px 80px rgb(0 0 0 / 0.55);
+      }
+      .cover {
+        min-height: 0;
+      }
+    }
+
+    @media print {
+      html, body {
+        background: var(--sheet);
+        padding: 0;
+      }
+      .body-wrap {
+        box-shadow: none;
+        max-width: none;
+        padding: 0;
+      }
+      .cover {
+        margin: 0;
+      }
+      .cover-meta th,
+      .cover-meta td {
+        padding: 6px 0;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="hb-hire" role="navigation" aria-label="Related work and services"><a href="https://hackerbane.com/case-studies/anthropic-buffa">How we secured build inputs in Anthropic’s Buffa</a> <a href="https://hackerbane.com/secure-code-review">Secure code review</a> <a href="https://hackerbane.com/request">Request an audit</a></div>
+<div class="body-wrap">
+
+  <!-- ======================== COVER ======================== -->
+  <section class="cover">
+    <div class="lockup">
+      <div class="seal-css" aria-hidden="true">
+        <span class="stem l"></span>
+        <span class="stem r"></span>
+        <span class="bar"></span>
+        <span class="tick"></span>
+      </div>
+      <div class="wordmark">Hackerbane</div>
+      <div class="lockup-org" aria-label="Baseten">
+        <svg viewBox="240 240 2756 602" fill="none" xmlns="http://www.w3.org/2000/svg" role="img">
+  <title>Baseten</title>
+  <path class="report-org-b" fill="currentColor" d="M247.532 360.26H600.812V480.52H367.792C363.64 480.52 360.26 483.9 360.26 488.053V593.28C360.26 597.432 363.64 600.812 367.792 600.812H600.812V721.072H488.052C483.9 721.072 480.52 724.452 480.52 728.604V833.832C480.52 837.984 483.9 841.364 488.052 841.364H593.28C597.432 841.364 600.812 837.984 600.812 833.832V721.072H713.572C717.724 721.072 721.104 717.692 721.104 713.54V608.312C721.104 604.16 717.724 600.78 713.572 600.78H600.812V480.52H713.572C717.724 480.52 721.104 477.14 721.104 472.988V367.761C721.104 363.608 717.724 360.228 713.572 360.228H600.812V247.533C600.812 243.38 597.432 240 593.28 240H247.532C243.38 240 240 243.38 240 247.533V352.76C240 356.913 243.38 360.293 247.532 360.293V360.26Z"/>
+  <path fill="currentColor" d="M2570.97 457.148C2591.93 457.148 2610.27 461.172 2625.44 469.091C2640.89 476.655 2653.63 486.28 2663.29 497.643L2663.32 497.707C2673.3 509.07 2680.64 521.656 2685.11 535.111C2689.91 548.502 2692.36 561.088 2692.36 572.483V606.861H2487.73C2489.02 630.81 2496.74 650.35 2510.74 664.996C2525 679.964 2545.28 687.528 2570.97 687.528C2582.69 687.528 2593.05 686.177 2601.71 683.505C2610.34 680.865 2617.74 677.164 2623.7 672.528C2630.01 667.893 2635.03 662.517 2638.66 656.595C2642.66 650.221 2645.88 643.461 2648.23 636.444L2648.71 634.963L2689.69 646.036L2689.2 647.646C2681.96 671.401 2668.34 691.134 2648.71 706.295C2629.39 721.102 2602.87 728.635 2569.91 728.635C2551.69 728.635 2534.63 725.48 2519.15 719.3C2503.98 712.733 2490.69 703.494 2479.68 691.777C2468.67 680.093 2459.95 665.962 2453.77 649.803C2447.56 633.644 2444.43 615.553 2444.43 595.981V583.686C2444.43 565.82 2447.59 548.921 2453.77 533.438C2460.3 517.922 2469.38 504.467 2480.74 493.458C2492.11 482.095 2505.53 473.178 2520.69 466.998C2536.17 460.464 2553.11 457.148 2570.97 457.148ZM1003.99 504.268H1007.56C1016.51 489.106 1029 477.454 1044.61 469.632C1060.45 461.359 1077.92 457.174 1096.53 457.174C1112.37 457.174 1127.56 460.136 1141.69 465.994C1155.82 471.853 1168.41 480.415 1179.1 491.424L1179.06 491.456C1190.07 502.465 1198.83 516.274 1205.01 532.434C1211.54 548.593 1214.86 567.198 1214.86 587.799V598.035C1214.86 618.926 1211.7 637.725 1205.52 653.884C1199.34 670.075 1190.62 683.885 1179.58 694.894C1168.89 705.902 1156.15 714.465 1141.66 720.323C1127.17 725.828 1111.66 728.628 1095.5 728.628C1087.23 728.628 1078.67 727.566 1070.07 725.506C1061.48 723.8 1053.07 720.999 1045.16 717.201C1037.49 713.049 1030.35 708.156 1023.81 702.651C1017.44 696.922 1011.97 690.193 1007.56 682.564H1003.99V721.45H960.787V359.93H1003.99V504.268ZM1382.31 457.148C1399.88 457.148 1416.01 461.172 1430.17 469.123C1444.47 476.623 1455.89 488.436 1464.17 504.241H1467.68V464.327H1510.87V667.604C1510.87 672.271 1511.87 675.779 1513.9 678.032L1513.93 678.064C1515.93 680.286 1518.92 681.349 1523.07 681.349H1537.49V721.456H1508.72C1496.74 721.456 1486.7 717.497 1478.91 709.707C1471.44 701.917 1467.68 691.874 1467.68 679.899V678.451H1464.2C1455.93 695.286 1444.34 707.937 1429.69 716.113C1415.17 724.386 1400.17 728.603 1383.34 728.603C1366.5 728.602 1350.63 725.802 1336.18 720.298C1321.7 714.407 1308.76 705.845 1297.75 694.836C1287.03 683.409 1278.47 669.471 1272.28 653.312C1266.07 637.152 1262.95 618.192 1262.95 596.947V588.771C1262.95 567.881 1266.1 549.082 1272.28 532.923C1278.47 516.764 1287.03 502.954 1297.71 491.945C1308.76 480.55 1321.66 471.827 1336.15 465.969C1350.6 460.11 1366.15 457.148 1382.31 457.148ZM2010.58 457.148C2031.54 457.148 2049.89 461.172 2065.05 469.091C2080.5 476.655 2093.25 486.28 2102.9 497.643L2102.93 497.707C2112.91 509.07 2120.25 521.624 2124.73 535.079C2129.52 548.47 2131.97 561.056 2131.97 572.451V606.829H1927.34C1928.63 630.746 1936.35 650.318 1950.36 664.964C1964.62 679.932 1984.9 687.496 2010.58 687.496C2022.3 687.496 2032.66 686.144 2041.32 683.473C2049.95 680.833 2057.35 677.131 2063.31 672.496C2069.65 667.829 2074.67 662.485 2078.28 656.562C2082.3 650.189 2085.49 643.397 2087.84 636.412L2088.32 634.931L2129.33 646.004L2128.85 647.613C2121.6 671.369 2107.99 691.101 2088.35 706.263C2069.04 721.07 2042.51 728.603 2009.55 728.603C1991.33 728.602 1974.27 725.448 1958.79 719.268C1943.63 712.701 1930.37 703.462 1919.33 691.745C1908.32 680.06 1899.59 665.93 1893.41 649.771C1887.2 633.611 1884.08 615.52 1884.08 595.949V583.653C1884.08 565.788 1887.23 548.888 1893.41 533.405C1899.95 517.89 1909.03 504.435 1920.39 493.426C1931.72 482.095 1945.17 473.178 1960.3 466.998C1975.79 460.464 1992.72 457.148 2010.58 457.148ZM1709.32 457.117C1726.16 457.117 1741.16 459.563 1753.9 464.392C1766.65 468.866 1777.5 475.015 1786.13 482.611C1794.78 489.886 1801.48 498.513 1805.99 508.234C1810.82 517.891 1813.97 527.709 1815.35 537.365L1815.55 538.847L1774.41 548.857L1774.22 546.99C1772.57 531.153 1766.07 518.599 1754.87 509.715C1743.93 500.798 1729.31 496.26 1711.35 496.26C1704.33 496.26 1697.41 497.097 1690.75 498.771C1684.41 500.122 1678.71 502.279 1673.78 505.24C1668.89 508.169 1664.97 511.968 1662.04 516.507C1659.14 520.691 1657.69 525.713 1657.69 531.475C1657.69 543.256 1662.45 552.012 1672.27 558.225C1682.57 564.534 1701.63 568.75 1728.86 570.778C1758.73 573.193 1781.75 580.532 1797.3 592.603L1797.36 592.57C1813.39 604.416 1821.53 622.088 1821.53 645.039V648.098C1821.53 660.587 1818.9 672.047 1813.68 682.122C1808.82 691.843 1801.77 700.309 1792.76 707.229C1784.1 714.15 1773.25 719.429 1760.47 722.873C1748.11 726.639 1734.33 728.571 1719.59 728.571C1699.7 728.571 1682.28 725.964 1667.86 720.813C1653.7 715.277 1641.66 708.131 1632 699.504C1622.6 690.459 1615.42 680.319 1610.6 669.246C1605.74 657.819 1602.94 646.294 1602.26 634.899L1602.16 633.548L1602.49 633.483L1643.2 623.569L1643.37 625.468C1645.04 644.395 1652.44 659.879 1665.35 671.467C1678.29 682.733 1695.83 688.463 1717.5 688.463C1735.88 688.463 1750.72 684.922 1761.66 677.969C1772.86 670.726 1778.3 660.973 1778.3 648.13C1778.3 634.321 1773.06 624.76 1762.27 618.869C1751.3 612.85 1733.11 608.955 1708.2 607.281C1678.68 605.221 1655.66 598.235 1639.79 586.486C1623.73 574.608 1615.59 557.13 1615.59 534.501V531.442C1615.59 519.275 1618.23 508.491 1623.47 499.414C1628.69 490.015 1635.71 482.096 1644.4 475.852C1653.41 469.607 1663.55 464.875 1674.59 461.785C1685.6 458.695 1697.28 457.117 1709.32 457.117ZM2898.14 457.172C2927.82 457.172 2951.8 466.636 2969.44 485.306V485.273C2987.05 503.589 2996 531.53 2996 568.29V721.415H2952.8V576.466C2952.8 550.393 2946.94 530.629 2935.32 517.688C2923.73 504.813 2907.8 498.278 2887.91 498.278C2864.28 498.278 2845.45 506.519 2831.83 522.774C2818.51 538.805 2811.75 560.661 2811.75 587.765V721.447H2768.55V464.318H2811.75V507.323H2815.22C2823.14 490.874 2834.02 478.288 2847.64 469.951C2861.51 461.485 2878.48 457.172 2898.14 457.172ZM2291.79 464.32H2390.06V504.429H2291.79V667.597C2291.79 672.264 2292.79 675.773 2294.82 678.026C2296.81 680.247 2299.81 681.31 2303.96 681.31H2377.77V721.418H2289.63C2277.66 721.418 2267.62 717.458 2259.83 709.668C2252.36 701.846 2248.59 691.836 2248.59 679.861V504.429H2186.5V464.32H2248.59V359.93H2291.79V464.32ZM1387.43 498.318C1375.77 498.318 1364.96 500.508 1355.33 504.821C1345.68 509.135 1337.08 515.379 1329.78 523.362C1322.79 531.023 1317.22 540.648 1313.23 551.979C1309.21 563.02 1307.18 575.413 1307.18 588.804V596.979C1307.18 625.435 1314.61 647.935 1329.26 663.934C1344.2 679.545 1363.77 687.464 1387.43 687.464C1399.08 687.464 1409.9 685.275 1419.52 680.962V680.93C1429.5 676.616 1438.06 670.404 1445.05 662.421C1452.03 654.438 1457.6 644.781 1461.62 633.772C1465.65 622.41 1467.68 609.694 1467.68 595.949V589.802C1467.68 576.411 1465.65 564.05 1461.62 553.009C1457.63 541.678 1451.87 531.86 1444.56 523.877C1437.55 515.894 1428.95 509.649 1419 505.336C1409.32 500.669 1399.08 498.318 1387.43 498.318ZM1087.36 498.28C1075.7 498.28 1064.76 500.63 1054.78 505.298V505.33C1044.77 509.676 1035.82 515.92 1028.16 523.903C1020.85 531.886 1014.93 541.672 1010.55 553.034V553.131C1006.24 564.075 1004.05 576.436 1004.05 589.827V595.976C1004.05 609.688 1006.24 622.403 1010.58 633.766C1014.93 644.774 1020.82 654.431 1028.16 662.414C1035.82 670.397 1044.77 676.642 1054.75 680.955C1064.73 685.268 1075.35 687.458 1087.36 687.458C1099.36 687.458 1110.53 685.43 1120.51 681.438C1130.46 677.125 1139.25 671.073 1146.55 663.412C1154.21 655.719 1160.1 646.287 1164.1 635.311C1168.47 624.27 1170.66 611.716 1170.66 598.003V587.767C1170.66 574.376 1168.47 562.208 1164.13 551.521C1160.14 540.48 1154.21 531.017 1146.58 523.388C1139.25 515.373 1130.3 509.128 1120 504.814C1109.99 500.469 1099.01 498.28 1087.36 498.28ZM2010.55 498.318C1999.54 498.318 1989.05 500.186 1979.39 503.855C1970.09 507.171 1961.66 512.064 1954.35 518.373C1947.36 524.682 1941.47 532.279 1936.8 540.938C1932.75 548.76 1929.95 557.419 1928.53 566.689H2088.61C2087.81 556.743 2085.13 547.569 2080.76 539.425C2076.41 530.766 2070.55 523.362 2063.24 517.407C2056.23 511.388 2047.99 506.656 2038.65 503.341C2029.67 499.993 2020.21 498.318 2010.55 498.318ZM2570.97 498.287C2559.96 498.287 2549.47 500.154 2539.81 503.823C2530.48 507.171 2522.04 512.064 2514.74 518.373C2507.75 524.682 2501.86 532.279 2497.19 540.938C2493.14 548.718 2490.34 557.399 2488.92 566.657H2649.03C2648.23 556.711 2645.55 547.537 2641.18 539.393C2636.83 530.734 2630.94 523.33 2623.66 517.375C2616.65 511.356 2608.41 506.624 2599.07 503.309C2590.09 499.961 2580.63 498.287 2570.97 498.287Z"/>
+</svg>
+      </div>
+    </div>
+
+    <div class="cover-kicker">Assessment Report</div>
+    <h1>Baseten Truss<br>external_data Dockerfile</h1>
+    <p class="cover-lede">
+      Baseten publishes <code>Truss</code>, a packager
+      for serving machine-learning models. One field in
+      <code>config.yaml</code>, called <code>external_data</code>,
+      is supposed to be a URL that the image builder downloads with
+      <code>curl</code> during <code>docker build</code>. A double
+      quote in that URL left the quoted argument and became extra
+      shell. The fix is on <code>main</code>. A Windows dest-path
+      bug found while testing the same line is on <code>main</code>
+      too.
+    </p>
+
+    <div class="counts">
+      <div class="count muted">
+        <span class="n">0</span>
+        <span class="stat-label">Critical</span>
+      </div>
+      <div class="count lake">
+        <span class="n">1</span>
+        <span class="stat-label">High</span>
+      </div>
+      <div class="count brass">
+        <span class="n">1</span>
+        <span class="stat-label">Medium</span>
+      </div>
+      <div class="count muted">
+        <span class="n">0</span>
+        <span class="stat-label">Low</span>
+      </div>
+      <div class="count muted">
+        <span class="n">1</span>
+        <span class="stat-label">Info</span>
+      </div>
+    </div>
+
+    <table class="cover-meta">
+      <tr>
+        <th>Document</th>
+        <td>HACK-AR-2026-BASETEN-TRUSS &nbsp;/&nbsp; security assessment, Dockerfile generation</td>
+      </tr>
+      <tr>
+        <th>System</th>
+        <td>Baseten Truss, a packager for serving models</td>
+      </tr>
+      <tr>
+        <th>Scope</th>
+        <td><code>external_data</code> interpolated into a Dockerfile <code>RUN</code> that shells <code>curl</code></td>
+      </tr>
+      <tr>
+        <th>Review commit</th>
+        <td><code>main</code> @ <code>40ba448</code> (confirmed) · patch <code>5ff9717</code> · follow-up <code>d075d47</code></td>
+      </tr>
+      <tr>
+        <th>Upstream</th>
+        <td>
+          <a href="https://github.com/basetenlabs/truss/pull/2616">PR 2616</a>
+          (merged)
+          &nbsp;/&nbsp;
+          <a href="https://github.com/basetenlabs/truss/pull/2627">PR 2627</a>
+          (merged)
+        </td>
+      </tr>
+      <tr>
+        <th>Date</th>
+        <td>7 September 2026</td>
+      </tr>
+      <tr>
+        <th>Author</th>
+        <td>Hackerbane</td>
+      </tr>
+    </table>
+
+    <div class="cover-foot">
+      <a href="https://hackerbane.com">hackerbane.com</a>
+      <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off-->
+      <span>HACK-AR-2026-BASETEN-TRUSS</span>
+    </div>
+  </section>
+
+  <!-- ======================== TOC ======================== -->
+  <div class="page-head">
+    <span class="left">
+      <span class="mini-seal" aria-hidden="true"><span class="stem l"></span><span class="stem r"></span><span class="bar"></span></span>
+      Hackerbane · Assessment Report
+    </span>
+    <span>HACK-AR-2026-BASETEN-TRUSS</span>
+  </div>
+  <hr class="hair" />
+
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><span class="toc-num">1</span><span>Executive summary</span></li>
+    <li><span class="toc-num">2</span><span>Scope and method</span></li>
+    <li><span class="toc-num">3</span><span>Findings summary</span></li>
+    <li><span class="toc-num">4</span><span>HIGH-01: quote in external_data URL becomes extra shell</span></li>
+    <li><span class="toc-num">5</span><span>MED-01: Windows dest path in a Linux image</span></li>
+    <li><span class="toc-num">6</span><span>INFO-01: runtime path traversal is a different PR</span></li>
+    <li><span class="toc-num">7</span><span>Remediation record</span></li>
+    <li><span class="toc-num">8</span><span>Disclaimer</span></li>
+  </ol>
+
+  <!-- ======================== 1 EXEC SUMMARY ======================== -->
+  <h2>1 &nbsp; Executive summary</h2>
+  <p>
+    If you have not used Truss: it is a model packaging tool from
+    Baseten. You describe a model in a folder. The important file is
+    <code>config.yaml</code>. <code>truss build</code> turns that
+    folder into a Docker image. Docker is the usual way to pack a
+    program and its files into one runnable image. A
+    <code>Dockerfile</code> is the recipe. Each
+    <code>RUN</code> line is a shell command that runs while the
+    image is being built.
+  </p>
+  <p>
+    This note is about one optional list in that yaml:
+    <code>external_data</code>. Each item has a <code>url</code> and
+    a <code>local_data_path</code>. The builder is supposed to
+    download the file at build time and put it under
+    <code>/app/data/</code> in the image, so the model has its
+    weights without baking them into git.
+  </p>
+  <p>
+    The serving template did that with a shell line. On
+    <code>main</code> at commit <code>40ba448</code> the URL sat
+    inside double quotes and nothing else:
+  </p>
+  <pre>RUN mkdir -p {{ dst.parent }}; curl -L "{{ url }}" -o {{ dst }}</pre>
+  <p>
+    A <code>"</code> in the URL ends that quoted argument. What
+    follows is a new command. It runs during
+    <code>truss build</code> / <code>docker build</code>, inside the
+    build container, with the builder's permissions. The field still
+    looks like a URL. The person running the build may not have
+    written every line of the yaml. A fork, a shared template, or a
+    compromised config is enough.
+  </p>
+  <p>
+    We opened a patch for that in
+    <a href="https://github.com/basetenlabs/truss/pull/2616">PR 2616</a>.
+    The first version reused an existing filter written for
+    Dockerfile <code>ENV</code> lines. <code>cretz</code>, who has
+    merge rights on the Baseten repo, pointed out that
+    <code>RUN</code> still goes through <code>/bin/sh</code>, so
+    backticks still run. The merged line uses
+    <code>shlex.quote</code> instead. <code>cretz</code> approved
+    on 25 August 2026 and merged on 26 August 2026 as
+    <code>5ff9717</code>.
+  </p>
+  <p>
+    While writing tests for that PR, Windows CI turned
+    <code>/app/data/...</code> into <code>C:\app\data\...</code>
+    and put that string into the Linux image dest. That is
+    <a href="https://github.com/basetenlabs/truss/pull/2627">PR 2627</a>,
+    merged 28 August 2026. It is MED-01 here.
+  </p>
+
+  <h3>1.1 &nbsp; The thing to fix first</h3>
+  <table class="grid keep">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>ID</th>
+        <th>Action</th>
+        <th>Status on 7 Sep 2026</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="num">1</td>
+        <td>HIGH-01</td>
+        <td>Keep the <code>dockerfile_shell_value</code> filter on the <code>external_data</code> <code>RUN</code> line. Do not put that URL through the ENV filter.</td>
+        <td>Merged. PR 2616. <code>5ff9717</code>.</td>
+      </tr>
+      <tr>
+        <td class="num">2</td>
+        <td>MED-01</td>
+        <td>Build the dest with <code>PurePosixPath</code>. Do not <code>resolve()</code> a container path on the host.</td>
+        <td>Merged. PR 2627. <code>d075d47</code>.</td>
+      </tr>
+      <tr>
+        <td class="num">3</td>
+        <td>INFO-01</td>
+        <td>Runtime download path traversal is a different file. Tracked as PR 2486. Not this review.</td>
+        <td>Still open.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- ======================== 2 SCOPE ======================== -->
+  <h2>2 &nbsp; Scope and method</h2>
+  <p>
+    This is not a full audit of Truss. I picked the
+    <code>external_data</code> build path because that is where a
+    yaml field that looks like a URL becomes a shell command. I did
+    not review the runtime downloader in <code>download.py</code>.
+    I did not review Baseten's hosted build. I did not treat other
+    Dockerfile interpolations as a second audit.
+  </p>
+  <p>
+    I use Truss locally to package models. I have not run this
+    change against Baseten SaaS. The bug is in Dockerfile generation
+    on <code>truss build</code>, so that is where I checked it.
+  </p>
+
+  <table class="grid keep">
+    <tr>
+      <th>In scope</th>
+      <td>
+        <code>truss/templates/server.Dockerfile.jinja</code>:
+        the <code>external_data_files</code> <code>RUN</code> line.
+        <code>dockerfile_env_value</code> and
+        <code>dockerfile_shell_value</code> in
+        <code>truss/util/jinja.py</code>.
+        Dest construction in
+        <code>truss/contexts/image_builder/serving_image_builder.py</code>.
+        Tests in <code>truss/tests/util/test_jinja.py</code> and
+        <code>truss/tests/contexts/image_builder/test_serving_image_builder.py</code>.
+      </td>
+    </tr>
+    <tr>
+      <th>Out of scope</th>
+      <td>
+        Runtime <code>download_external_data</code> (PR 2486).
+        Baseten SaaS builds. Other <code>RUN</code> interpolations
+        in the same template, including user
+        <code>build_commands</code>. Live model serving.
+      </td>
+    </tr>
+    <tr>
+      <th>Method</th>
+      <td>
+        I read the template on <code>40ba448</code> and on
+        <code>5ff9717</code>. I read the first ENV-filter patch and
+        the review that rejected it for <code>RUN</code>. I read
+        the dest construction before and after PR 2627. I read the
+        unit tests, including the <code>/bin/sh</code> cases that
+        show the ENV filter still runs backticks.
+      </td>
+    </tr>
+    <tr>
+      <th>Threat</th>
+      <td>
+        Anyone who builds a Truss whose <code>config.yaml</code>
+        they did not fully write. The extra command runs at image
+        build, in the build container. That is the builder's
+        machine and the builder's credentials, not a later serving
+        request.
+      </td>
+    </tr>
+  </table>
+
+  <h3>2.1 &nbsp; Checks executed</h3>
+  <table class="grid keep">
+    <thead>
+      <tr>
+        <th>Check</th>
+        <th>Result</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Template on <code>40ba448</code></td>
+        <td>
+          <code>curl -L "{{ url }}"</code>. A quote in
+          <code>url</code> closes the argument.
+        </td>
+      </tr>
+      <tr>
+        <td>First patch (ENV filter)</td>
+        <td>
+          Stops <code>"</code>, <code>\</code>, and <code>$</code>.
+          Leaves backticks live in <code>/bin/sh</code>.
+          <code>cretz</code> wrote that down on the PR.
+        </td>
+      </tr>
+      <tr>
+        <td>Merged patch <code>5ff9717</code></td>
+        <td>
+          <code>dockerfile_shell_value</code> is
+          <code>shlex.quote</code>. The URL, dest, and
+          <code>mkdir</code> target are each one shell word.
+        </td>
+      </tr>
+      <tr>
+        <td>Unit tests on the patch</td>
+        <td>
+          <code>test_shell_injection_metacharacters_in_url</code>,
+          <code>test_shell_value_quotes_backticks</code>,
+          <code>test_shell_value_is_one_posix_sh_word</code>,
+          <code>test_env_filter_still_executes_backticks_in_posix_sh</code>,
+          plus the serving-image Dockerfile cases. POSIX shell
+          cases skip on Windows CI.
+        </td>
+      </tr>
+      <tr>
+        <td>Dest path on <code>5ff9717</code></td>
+        <td>
+          <code>(Path("/app/data/") / local_data_path).resolve()</code>
+          on the host. On Windows that becomes
+          <code>C:\app\data\...</code>.
+        </td>
+      </tr>
+      <tr>
+        <td>Dest path after PR 2627</td>
+        <td>
+          <code>PurePosixPath("/app/data") / local_data_path</code>.
+          No host <code>resolve()</code>.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>2.2 &nbsp; Limitations</h3>
+  <p>
+    I did not run a Baseten hosted build. I did not stand up a
+    malicious file server. The miss is in Dockerfile generation.
+    You can see it by reading the template and by running the unit
+    tests. The second hop (someone actually ships a yaml with a
+    quote in the URL) is why the field is a problem. I did not
+    demonstrate that hop against a third-party project.
+  </p>
+  <p>
+    PR 2486 is a different function. I did not re-test it. I name
+    it so nobody thinks the build-time quote fix closed the
+    runtime path-traversal report.
+  </p>
+
+  <!-- ======================== 3 SUMMARY ======================== -->
+  <h2>3 &nbsp; Findings summary</h2>
+  <table class="grid keep">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Title</th>
+        <th>Sev</th>
+        <th>Kind</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>HIGH-01</td>
+        <td>Quote in <code>external_data</code> URL becomes extra shell</td>
+        <td>High</td>
+        <td>Security</td>
+        <td>Remediations applied (PR 2616)</td>
+      </tr>
+      <tr>
+        <td>MED-01</td>
+        <td>Windows dest path written into a Linux image</td>
+        <td>Medium</td>
+        <td>Correctness</td>
+        <td>Remediations applied (PR 2627)</td>
+      </tr>
+      <tr>
+        <td>INFO-01</td>
+        <td>Runtime path traversal is PR 2486, still open</td>
+        <td>Info</td>
+        <td>Note</td>
+        <td>Out of scope; still open</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <table class="grid keep">
+    <thead>
+      <tr>
+        <th>Severity</th>
+        <th>Meaning in this note</th>
+        <th>Count</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Critical</td>
+        <td>Funds or safety, exploitable as scoped. An attacker with the access the threat model grants can take value or break a safety property now. Truss itself does not move money. None scored.</td>
+        <td class="num">0</td>
+      </tr>
+      <tr>
+        <td>High</td>
+        <td>Serious, less immediate than critical. Exploitable with a precondition that is realistic but not free: a specific role, a market state, a second bug. A yaml URL field can run extra commands at image build.</td>
+        <td class="num">1</td>
+      </tr>
+      <tr>
+        <td>Medium</td>
+        <td>Bounded loss or a broken assumption that does not yet have an exploit path in scope. Fix before the next release. A path miss on a common host OS; the image still builds.</td>
+        <td class="num">1</td>
+      </tr>
+      <tr>
+        <td>Low</td>
+        <td>Defense in depth. No direct loss path today; removes a step from a future one. None scored.</td>
+        <td class="num">0</td>
+      </tr>
+      <tr>
+        <td>Informational</td>
+        <td>An observation with no security impact as scoped. Hygiene, clarity, or a note for the next reviewer.</td>
+        <td class="num">1</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    I called HIGH-01 High, not Critical, because nothing in Truss
+    spends funds, and because the command runs at image build, not
+    on a later serving request. Docker build already runs the
+    recipe you gave it. The damage is that a yaml field that looks
+    like a URL can add commands the builder did not mean to run.
+    If you wrote every character of that yaml yourself, you already
+    had that power. The case that matters is the yaml you did not
+    fully write.
+  </p>
+
+  <!-- ======================== 4 HIGH-01 ======================== -->
+  <section class="section-break">
+    <div class="page-head">
+      <span class="left">
+        <span class="mini-seal" aria-hidden="true"><span class="stem l"></span><span class="stem r"></span><span class="bar"></span></span>
+        Hackerbane · Assessment Report
+      </span>
+      <span>HIGH-01</span>
+    </div>
+    <hr class="hair" />
+
+    <h2>4 &nbsp; HIGH-01</h2>
+
+    <article class="finding">
+      <div class="finding-head">
+        <h3 class="finding-id">HIGH-01 &nbsp; A quote in the external_data URL becomes extra shell during docker build</h3>
+      </div>
+      <div class="finding-meta">
+        <span class="finding-tag high">High</span>
+        <span class="finding-tag high">Security</span>
+        <span class="finding-tag proof">Remediations applied</span>
+      </div>
+      <p class="loc">
+        truss/templates/server.Dockerfile.jinja, external_data RUN
+        · truss/util/jinja.py ·
+        serving_image_builder.py dest list ·
+        tests in test_jinja.py
+      </p>
+
+      <p>
+        This is the finding that matters. The builder walks
+        <code>external_data</code> and emits one
+        <code>RUN</code> per file. On <code>40ba448</code> the URL
+        was interpolated into a double-quoted shell argument. That
+        is not quoting. It is wrapping. The first
+        <code>"</code> inside the value ends the wrap.
+      </p>
+
+      <div class="kicker">The code on main before the patch</div>
+      <pre>RUN mkdir -p {{ dst.parent }}; curl -L "{{ url }}" -o {{ dst }}</pre>
+      <p>
+        The public example from the pull request is enough to see
+        the break. A yaml value of the form
+        <code>http://example.com/x" ; command ; echo "</code>
+        produces a <code>RUN</code> where <code>command</code> is
+        no longer an argument to <code>curl</code>. It is a
+        sibling command in the same shell line. It runs when the
+        image is built.
+      </p>
+
+      <div class="kicker">The first fix was the wrong grammar</div>
+      <p>
+        Truss already had <code>dockerfile_env_value</code> for
+        <code>ENV SERVER_START_CMD</code>. That filter follows
+        BuildKit's double-quoted ENV rules. It escapes
+        <code>"</code>, <code>\</code>, and <code>$</code>.
+        <code>RUN</code> is not ENV. Docker still hands the line
+        to <code>/bin/sh</code>. In that shell, backticks and
+        <code>$()</code> still run. <code>cretz</code> wrote the
+        review in those words. A URL like
+        <code>http://example.com/`cmd`</code> still executed
+        under the ENV filter. The test
+        <code>test_env_filter_still_executes_backticks_in_posix_sh</code>
+        keeps that fact on the record so nobody puts the ENV
+        filter back on this line.
+      </p>
+
+      <div class="kicker">The merged line</div>
+      <pre>RUN mkdir -p {{ dst.parent | string | dockerfile_shell_value }}; curl -L {{ url | dockerfile_shell_value }} -o {{ dst | string | dockerfile_shell_value }}</pre>
+      <p>
+        <code>dockerfile_shell_value</code> is
+        <code>shlex.quote</code>. It uses single quotes. That
+        stops the substitutions <code>/bin/sh</code> would still
+        make after ENV quoting. Line breaks are rejected without
+        echoing the value, because a URL can embed a secret.
+      </p>
+
+      <div class="kicker">Why this is High</div>
+      <p>
+        The check you think you have is "this field is a URL, so
+        curl fetches it." That check does not hold when the value
+        can close the quote. A pass on a config review that only
+        looks at the host name is a miss. I did not call it
+        Critical. No funds move. The process that runs the extra
+        command is the build you already started.
+      </p>
+    </article>
+  </section>
+
+  <!-- ======================== 5 MED-01 ======================== -->
+  <section class="section-break">
+    <div class="page-head">
+      <span class="left">
+        <span class="mini-seal" aria-hidden="true"><span class="stem l"></span><span class="stem r"></span><span class="bar"></span></span>
+        Hackerbane · Assessment Report
+      </span>
+      <span>MED-01 · INFO-01</span>
+    </div>
+    <hr class="hair" />
+
+    <h2>5 &nbsp; MED-01</h2>
+
+    <article class="finding">
+      <div class="finding-head">
+        <h3 class="finding-id">MED-01 &nbsp; Windows resolve() writes a drive path into a Linux image dest</h3>
+      </div>
+      <div class="finding-meta">
+        <span class="finding-tag medium">Medium</span>
+        <span class="finding-tag medium">Correctness</span>
+        <span class="finding-tag proof">Remediations applied</span>
+      </div>
+      <p class="loc">
+        serving_image_builder.py dest construction on
+        <code>5ff9717</code>. Fixed in
+        <a href="https://github.com/basetenlabs/truss/pull/2627">PR 2627</a>.
+      </p>
+
+      <p>
+        The image is Linux. The dest is supposed to be
+        <code>/app/data/&lt;local_data_path&gt;</code>. The builder
+        used the host's <code>pathlib.Path</code> and called
+        <code>resolve()</code> on it:
+      </p>
+      <pre>data_dir = Path("/app/data/")
+(data_dir / ext_file.local_data_path).resolve()</pre>
+      <p>
+        On Windows that becomes
+        <code>C:\app\data\weights\model.bin</code>. That string
+        went into the Dockerfile <code>curl -o</code> line. The
+        file is then not where the model looks. I hit this while
+        adding tests for PR 2616. Windows CI produced the drive
+        path, so those tests dropped the
+        <code>/app/data</code> assertion just to stay green. The
+        generated Dockerfile was still wrong for anyone running
+        <code>truss build</code> on Windows with
+        <code>external_data</code>.
+      </p>
+
+      <div class="kicker">What the follow-up did</div>
+      <p>
+        <code>truss migrate</code> already built the same path
+        with <code>PurePosixPath</code>. PR 2627 matches that.
+        After the merge the dest is a POSIX container path on
+        every host.
+      </p>
+      <pre>container_data_dir = PurePosixPath("/app/data")
+container_data_dir / ext_file.local_data_path</pre>
+
+      <div class="kicker">Why this is Medium</div>
+      <p>
+        The image still builds. The weights land in the wrong
+        place, so the model misses them. That is a quiet failure
+        on a host OS a lot of contributors use. It is not extra
+        shell. It is not a quote breakout.
+      </p>
+    </article>
+
+    <h2>6 &nbsp; INFO-01</h2>
+
+    <article class="finding">
+      <div class="finding-head">
+        <h3 class="finding-id">INFO-01 &nbsp; Runtime path traversal is a different PR, still open</h3>
+      </div>
+      <div class="finding-meta">
+        <span class="finding-tag info">Informational</span>
+        <span class="finding-tag">Out of scope</span>
+      </div>
+      <p class="loc">
+        <a href="https://github.com/basetenlabs/truss/pull/2486">PR 2486</a>
+        by lollinng. <code>download_external_data</code>. Open on
+        7 September 2026.
+      </p>
+      <p>
+        The runtime downloader checks that
+        <code>local_data_path</code> stays inside the data
+        directory before it writes. The check uses
+        <code>path.parents</code> without resolving
+        <code>..</code> first, so a value like
+        <code>../evil.bin</code> can pass the guard and still
+        write outside the directory after
+        <code>resolve()</code>. That is a different function
+        from the Dockerfile <code>curl</code> line. PR 2616
+        does not close it. I am not scoring it here. I am
+        saying it is still open, so nobody should treat the
+        build-time quote fix as the whole
+        <code>external_data</code> story.
+      </p>
+    </article>
+
+    <!-- ======================== 7 REMEDIATION ======================== -->
+    <h2>7 &nbsp; Remediation record</h2>
+    <table class="grid keep">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Event</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>22 Aug 2026</td>
+          <td>
+            PR 2616 opened. First patch used
+            <code>dockerfile_env_value</code> on the
+            <code>curl</code> line.
+          </td>
+        </tr>
+        <tr>
+          <td>24 Aug 2026</td>
+          <td>
+            <code>cretz</code> reviewed. ENV grammar leaves
+            backticks live in <code>/bin/sh</code>. Asked
+            whether the change had been run against Baseten
+            SaaS.
+          </td>
+        </tr>
+        <tr>
+          <td>25 Aug 2026</td>
+          <td>
+            Switched to <code>dockerfile_shell_value</code>
+            (<code>shlex.quote</code>). Added backtick,
+            <code>$()</code>, and <code>/bin/sh</code>
+            execution tests. Said I use Truss locally and have
+            not run the change on Baseten SaaS.
+            <code>cretz</code> approved.
+          </td>
+        </tr>
+        <tr>
+          <td>26 Aug 2026</td>
+          <td>
+            PR 2616 merged by <code>cretz</code> as
+            <code>5ff9717</code>. HIGH-01 remediations
+            applied on main.
+          </td>
+        </tr>
+        <tr>
+          <td>28 Aug 2026</td>
+          <td>
+            PR 2627 merged by <code>cretz</code> as
+            <code>d075d47</code>. MED-01 remediations
+            applied on main.
+          </td>
+        </tr>
+        <tr>
+          <td>7 Sep 2026</td>
+          <td>
+            This note. HIGH-01 and MED-01 are on main.
+            PR 2486 still open.
+          </td>
+        </tr>
+        <tr>
+          <td>5 Oct 2026</td>
+          <td>
+            R2. Renumbered from HB-AR-2026.2, an ID that was also used
+            for the Pons Family report. No other changes.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout proof">
+      <p>
+        To retest HIGH-01, run the unit tests in section 2.1,
+        including
+        <code>test_env_filter_still_executes_backticks_in_posix_sh</code>
+        so the ENV filter is not put back on a
+        <code>RUN</code> line. To retest MED-01, generate a
+        Dockerfile with <code>external_data</code> on Windows
+        and confirm the dest is <code>/app/data/...</code>.
+      </p>
+    </div>
+  </section>
+
+  <!-- ======================== 8 DISCLAIMER ======================== -->
+  <section class="section-break">
+    <div class="page-head">
+      <span class="left">
+        <span class="mini-seal" aria-hidden="true"><span class="stem l"></span><span class="stem r"></span><span class="bar"></span></span>
+        Hackerbane · Assessment Report
+      </span>
+      <span>8 · Disclaimer</span>
+    </div>
+    <hr class="hair" />
+
+    <h2>8 &nbsp; Disclaimer</h2>
+    <p>
+      Read this before you treat anything above as advice.
+    </p>
+
+    <div class="callout">
+      <p>
+        This report documents a point-in-time security assessment of the
+        files and commits named in section 2. The Baseten mark on the cover
+        identifies the codebase reviewed and does not imply endorsement.
+      </p>
+      <p>
+        It is not a certificate, warranty, or endorsement of Baseten,
+        Truss, or the patches. It makes no claim about the rest of Truss
+        or about code written after the review commit.
+      </p>
+      <p>
+        We are not telling you to merge, deploy, buy, or sell anything.
+        This is not investment advice, legal advice, or a security
+        guarantee. If you ship software, you own that risk. If you run
+        Truss, you own that risk. If you build a yaml you did not
+        write, you own that risk.
+      </p>
+      <p>
+        Hackerbane accepts no liability for how anyone uses this
+        report, for bugs it does not name, or for loss that follows from
+        relying on it. Findings can be wrong, incomplete, or already
+        stale the day after the review commit. Code added after that
+        commit was not reviewed. A retest covers only the checks it
+        names.
+      </p>
+      <p style="margin-bottom:0">
+        You may share this file. Sharing it does not create a contract
+        and does not make the reader a client.
+      </p>
+    </div>
+
+    <div class="caps">
+      <p>This note is provided as-is, as available, with all faults. To the maximum extent the law allows, Hackerbane disclaims every warranty, express or implied, including merchantability, fitness for a particular purpose, title, and non-infringement. No promise that this text is accurate, complete, or free of error, or that any error will be fixed.</p>
+      <p>Nobody may rely on this note as a professional engagement. It is not financial, tax, legal, or regulatory advice. No third party is a beneficiary of it.</p>
+    </div>
+
+    <h3>Severity words in this note</h3>
+    <table class="grid keep">
+      <tr>
+        <th>Critical</th>
+        <td>Funds or safety, exploitable as scoped. An attacker with the access the threat model grants can take value or break a safety property now.</td>
+      </tr>
+      <tr>
+        <th>High</th>
+        <td>Serious, less immediate than critical. Exploitable with a precondition that is realistic but not free: a specific role, a market state, a second bug.</td>
+      </tr>
+      <tr>
+        <th>Medium</th>
+        <td>Bounded loss or a broken assumption that does not yet have an exploit path in scope. Fix before the next release.</td>
+      </tr>
+      <tr>
+        <th>Low</th>
+        <td>Defense in depth. No direct loss path today; removes a step from a future one.</td>
+      </tr>
+      <tr>
+        <th>Informational</th>
+        <td>An observation with no security impact as scoped. Hygiene, clarity, or a note for the next reviewer.</td>
+      </tr>
+    </table>
+
+    <p>
+      The coloured bars are labels. The word High or Medium is what
+      counts.
+    </p>
+
+    <p class="mono" style="font-size:8pt;margin-top:16px">
+      <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off--> · <!--email_off--><a href="mailto:security@hackerbane.com">security@hackerbane.com</a><!--/email_off--> · <a href="https://hackerbane.com">hackerbane.com</a>
+    </p>
+  </section>
+
+</div>
+<aside class="hb-cta" aria-label="Request a security audit">
+  <p class="hb-cta-k">Work with Hackerbane</p>
+  <h2>Shipping security-critical services, APIs, or SDKs?</h2>
+  <p>Send the repository and target launch date for a written scope and fixed quote within two business days. Focused PR reviews start at $5,000; full audits start at $18,000.</p>
+  <div class="hb-cta-actions">
+    <a class="hb-cta-btn" href="https://hackerbane.com/request?from=report-truss-external-data-shell-injection">Request an audit</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/secure-code-review">Secure code review</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/downloads/hackerbane-security-and-confidentiality.pdf">Security &amp; Confidentiality Brief (PDF)</a>
+  </div>
+</aside>
+</body>
+</html>

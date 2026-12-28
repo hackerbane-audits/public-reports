@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>vLLM translation file security audit | Hackerbane</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <meta name="description" content="Security audit of vLLM's translation file field. Transcription rejects a string file. Translation skipped that check. The patch is in PR 55618.">
+  <link rel="canonical" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-vllm-translation-file.html">
+  <link rel="alternate" hreflang="en" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-vllm-translation-file.html">
+  <link rel="alternate" hreflang="x-default" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-vllm-translation-file.html">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Hackerbane">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="vLLM translation file security audit | Hackerbane">
+  <meta property="og:description" content="Security audit of vLLM's translation file field. Transcription rejects a string file. Translation skipped that check. The patch is in PR 55618.">
+  <meta property="og:url" content="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-vllm-translation-file.html">
+  <meta property="og:image" content="https://hackerbane.com/og?title=vLLM%20translation%20file%20security%20audit">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="vLLM translation file security audit | Hackerbane">
+  <meta property="article:published_time" content="2026-09-07">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="vLLM translation file security audit | Hackerbane">
+  <meta name="twitter:description" content="Security audit of vLLM's translation file field. Transcription rejects a string file. Translation skipped that check. The patch is in PR 55618.">
+  <meta name="twitter:image" content="https://hackerbane.com/og?title=vLLM%20translation%20file%20security%20audit">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","name":"vLLM translation file field","headline":"vLLM translation file field","abstract":"Security audit of vLLM's translation file field. Transcription rejects a string file. Translation skipped that check. The patch is in PR 55618.","description":"Security audit of vLLM's translation file field. Transcription rejects a string file. Translation skipped that check. The patch is in PR 55618.","url":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-vllm-translation-file.html","datePublished":"2026-09-07","inLanguage":"en","author":{"@id":"https://hackerbane.com/#organization"},"publisher":{"@id":"https://hackerbane.com/#organization"},"mainEntityOfPage":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-vllm-translation-file.html"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://hackerbane.com"},{"@type":"ListItem","position":2,"name":"Audit reports","item":"https://hackerbane.com/reports"},{"@type":"ListItem","position":3,"name":"vLLM translation file field","item":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-vllm-translation-file.html"}]}</script>
+  <style id="hb-hire-css">
+    .hb-hire { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; font-size: 10.5pt; line-height: 1.4; text-align: center; background: #0c0e0d; color: #f3f4f1; padding: 12px 16px; }
+    .hb-hire a { color: #c9a45c; }
+    .hb-cta { max-width: 210mm; margin: 28px auto 0; padding: 22px 24px; background: #0c0e0d; color: #f3f4f1; border: 1px solid #2b2c29; border-top: 2px solid #d4b46a; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; }
+    .hb-cta-k { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 8pt; letter-spacing: 0.14em; text-transform: uppercase; color: #d4b46a; margin: 0 0 6px; }
+    .hb-cta h2 { margin: 0 0 8px; font-size: 15pt; font-weight: 600; color: #f3f4f1; border: 0; padding: 0; }
+    .hb-cta p { margin: 0 0 14px; font-size: 10pt; color: #c5c7c1; max-width: 64ch; }
+    .hb-cta-actions { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+    .hb-cta-btn { display: inline-block; background: #d4b46a; color: #050505 !important; font-weight: 600; font-size: 9.5pt; padding: 9px 16px; text-decoration: none; border-radius: 4px; }
+    .hb-cta-link { color: #d4b46a !important; font-size: 9.5pt; text-decoration: underline; }
+    @media print { .hb-hire, .hb-cta { display: none !important; } }
+  </style>
+  <style>
+    @font-face {
+      font-family: Manrope;
+      font-style: normal;
+      font-weight: 200 800;
+      font-display: swap;
+      src: url("/fonts/manrope-latin-wght.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-500.woff2") format("woff2");
+    }
+    :root {
+      --paper: #050505;
+      --ink: #f3f4f1;
+      --sheet: #f3f4f1;
+      --sheet-ink: #141714;
+      --rule: #3a3b38;
+      --brass: #d4b46a;
+      --proof: #7eb8a6;
+      --lake: #f2a3a3;
+      --vellum: #141414;
+      --muted: color-mix(in srgb, var(--sheet-ink) 56%, transparent);
+      --panel: color-mix(in srgb, var(--sheet-ink) 6%, var(--sheet));
+      --code: color-mix(in srgb, var(--sheet-ink) 8%, var(--sheet));
+    }
+
+    @page {
+      size: A4;
+      margin: 14mm 16mm 16mm 16mm;
+      background: var(--sheet);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--sheet);
+      color: var(--sheet-ink);
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10pt;
+      line-height: 1.48;
+      font-weight: 400;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    h1, h2, .wordmark, .article-title, .cover-kicker, .finding-id {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .mono, .doc-id, .field-label, table.meta th,
+    .page-head, .cover-foot, .kicker, .sev, .loc,
+    table.grid th, .toc-num, .stat-label, .finding-tag {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    .seal-css {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      flex: 0 0 52px;
+      border: 2px solid currentColor;
+      box-sizing: border-box;
+    }
+    .seal-css .stem {
+      position: absolute;
+      top: 8px;
+      width: 6px;
+      height: 30px;
+      background: currentColor;
+    }
+    .seal-css .stem.l { left: 10px; }
+    .seal-css .stem.r { right: 10px; }
+    .seal-css .bar {
+      position: absolute;
+      top: 24px;
+      left: 6px;
+      width: 36px;
+      height: 2px;
+      background: currentColor;
+    }
+    .seal-css .tick {
+      position: absolute;
+      top: 10px;
+      left: 18px;
+      width: 2px;
+      height: 15px;
+      background: var(--brass);
+    }
+
+    .lockup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .wordmark {
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+    }
+    .lockup-org {
+      margin-left: auto;
+    }
+    .lockup-org svg {
+      display: block;
+      height: 22px;
+      width: auto;
+      color: currentColor;
+    }
+    .lockup-org .report-org-eye { fill: #76b900; }
+    .lockup-org-name {
+      font-size: 13pt;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: inherit;
+    }
+    .cover {
+      margin: -12mm -16mm 0;
+      padding: 16mm 18mm 14mm;
+      background: var(--paper);
+      color: var(--ink);
+      --muted: color-mix(in srgb, var(--ink) 56%, transparent);
+      min-height: 265mm;
+      display: flex;
+      flex-direction: column;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .cover-kicker {
+      font-size: 8.5pt;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin: 18mm 0 10px;
+      color: var(--brass);
+    }
+
+    .cover h1 {
+      font-size: 30pt;
+      line-height: 1.08;
+      margin: 0 0 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .cover-lede {
+      max-width: 62ch;
+      font-size: 11.5pt;
+      line-height: 1.4;
+      margin: 0 0 22px;
+      color: color-mix(in srgb, var(--ink) 78%, transparent);
+    }
+    .cover-lede code {
+      font-size: 10.5pt;
+      letter-spacing: 0;
+      color: inherit;
+    }
+
+    .cover code {
+      background: none;
+      padding: 0;
+      color: inherit;
+    }
+
+    .counts {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin: 0 0 22px;
+    }
+    .count {
+      background: var(--vellum);
+      border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      padding: 10px 8px 8px;
+      text-align: left;
+    }
+    .count .n {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 4px;
+      color: var(--ink);
+    }
+    .count .stat-label {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .count.lake { border-top: 3px solid var(--lake); }
+    .count.brass { border-top: 3px solid var(--brass); }
+    .count.muted { border-top: 3px solid var(--rule); }
+    .count.proof { border-top: 3px solid var(--proof); }
+
+    .cover-meta {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .cover-meta th,
+    .cover-meta td {
+      text-align: left;
+      vertical-align: bottom;
+      padding: 9px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      font-weight: 400;
+      color: var(--ink);
+    }
+    .cover-meta th {
+      width: 44mm;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .cover-meta a { color: var(--ink); }
+
+    .cover-foot {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 8pt;
+      color: var(--muted);
+    }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0 0 10px;
+      font-size: 7.5pt;
+      color: var(--muted);
+    }
+    .page-head .left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mini-seal {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      flex: 0 0 14px;
+      border: 1px solid var(--sheet-ink);
+    }
+    .mini-seal .stem {
+      position: absolute;
+      top: 2px;
+      width: 2px;
+      height: 8px;
+      background: var(--sheet-ink);
+    }
+    .mini-seal .stem.l { left: 3px; }
+    .mini-seal .stem.r { right: 3px; }
+    .mini-seal .bar {
+      position: absolute;
+      top: 6px;
+      left: 2px;
+      width: 8px;
+      height: 1px;
+      background: var(--sheet-ink);
+    }
+    .hair {
+      height: 1px;
+      background: var(--rule);
+      border: 0;
+      margin: 0 0 14px;
+    }
+
+    h2 {
+      font-size: 15pt;
+      line-height: 1.2;
+      margin: 16px 0 8px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+    h3 {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10.5pt;
+      font-weight: 700;
+      margin: 12px 0 6px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+    p { margin: 0 0 8px; }
+    a { color: var(--sheet-ink); }
+
+    .toc { list-style: none; margin: 0 0 16px; padding: 0; }
+    .toc li {
+      display: flex;
+      gap: 10px;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .toc-num { width: 14mm; font-size: 8pt; color: var(--muted); }
+
+    .callout {
+      background: var(--panel);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      page-break-inside: avoid;
+    }
+    .callout.lake { border-left: 3px solid var(--lake); }
+    .callout.proof { border-left: 3px solid var(--proof); }
+    .callout.brass { border-left: 3px solid var(--brass); }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .caps {
+      font-size: 8.6pt;
+      line-height: 1.42;
+      text-transform: uppercase;
+      background: var(--panel);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      border-left: 3px solid var(--brass);
+      padding: 12px 12px 10px;
+      margin: 8px 0 10px;
+    }
+    .caps p { margin: 0 0 8px; }
+    .caps p:last-child { margin: 0; }
+
+    table.grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 12px;
+      font-size: 9.5pt;
+    }
+    table.grid.keep { page-break-inside: avoid; }
+    table.grid th,
+    table.grid td {
+      border: 1px solid var(--rule);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+      font-weight: 400;
+      background: var(--sheet);
+    }
+    table.grid th {
+      background: var(--panel);
+      color: var(--muted);
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+    }
+    table.grid td.num { font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; }
+    table.grid thead th { width: auto; }
+
+    pre, code {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      letter-spacing: 0;
+    }
+    code {
+      font-size: 8.8pt;
+      background: var(--code);
+      padding: 0 3px;
+    }
+    pre {
+      background: var(--code);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      overflow-x: auto;
+      font-size: 8.2pt;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    pre code { background: none; padding: 0; }
+
+    .finding {
+      border: 1px solid var(--rule);
+      background: var(--sheet);
+      padding: 12px 14px 10px;
+      margin: 0 0 14px;
+    }
+    .finding-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: baseline;
+      margin: 0 0 6px;
+    }
+    .finding-id {
+      font-size: 13pt;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .finding-meta {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 0 0 8px;
+    }
+    .finding-tag {
+      font-size: 7.5pt;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--rule);
+      padding: 2px 7px;
+      color: var(--muted);
+    }
+    .finding-tag.high { color: var(--lake); border-color: var(--lake); }
+    .finding-tag.medium { color: var(--brass); border-color: var(--brass); }
+    .finding-tag.info { color: var(--muted); }
+    .finding-tag.proof { color: var(--proof); border-color: var(--proof); }
+    .kicker {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    .loc {
+      font-size: 8pt;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+
+    .keep { page-break-inside: avoid; }
+    .section-break { page-break-before: always; break-before: page; }
+    strong { font-weight: 700; }
+
+    .body-wrap {
+      margin: 0 auto;
+      padding: 12mm 16mm 16mm;
+      max-width: 210mm;
+      background: var(--sheet);
+    }
+
+    .cover + .page-head { margin-top: 14mm; }
+
+    @media screen {
+      html, body {
+        background: var(--paper);
+        padding: 32px 16px 64px;
+      }
+      .body-wrap {
+        box-shadow: 0 28px 80px rgb(0 0 0 / 0.55);
+      }
+      .cover {
+        min-height: 0;
+      }
+    }
+
+    @media print {
+      html, body {
+        background: var(--sheet);
+        padding: 0;
+      }
+      .body-wrap {
+        box-shadow: none;
+        max-width: none;
+        padding: 0;
+      }
+      .cover {
+        margin: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="hb-hire" role="navigation" aria-label="Related work and services"><a href="https://hackerbane.com/case-studies/vllm-audio-translation">Compare vLLM’s responses before and after the fix</a> <a href="https://hackerbane.com/ai">AI security audits</a> <a href="https://hackerbane.com/request">Request an audit</a></div>
+<div class="body-wrap">
+
+  <section class="cover">
+    <div class="lockup">
+      <div class="seal-css" aria-hidden="true">
+        <span class="stem l"></span>
+        <span class="stem r"></span>
+        <span class="bar"></span>
+        <span class="tick"></span>
+      </div>
+      <div class="wordmark">Hackerbane</div>
+      <div class="lockup-org" aria-label="vLLM">
+        <svg viewBox="0 0 384 192" role="img">
+          <title>vLLM</title>
+          <path fill="currentColor" d="m172.667 136.494h-58.875v-93.063h12.375v82.063h46.5v11zm71.25 0h-58.875v-93.063h12.375v82.063h46.5v11zm95.25 0h-12.375v-80.188l-25.875 54.563h-7.375l-25.688-54.563v80.188h-11.562v-93.063h16.875l24.812 51.813 24-51.813h17.188v93.063z"/>
+          <path fill="#fdb515" d="M58.465 81.843v55.307L30.811 81.843z"/>
+          <path fill="#30a2ff" d="m58.464 137.15h21.73l18.653-70.386-25.575 13.462z"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="cover-kicker">Assessment Report</div>
+    <h1>vLLM<br>translation file field</h1>
+    <p class="cover-lede">
+      vLLM serves models with an OpenAI-shaped audio API.
+      Transcription already 422s when <code>file</code> is a
+      string. Translation uses the same field and did not.
+      The patch is in
+      <a href="https://github.com/vllm-project/vllm/pull/55618">PR 55618</a>.
+    </p>
+
+    <div class="counts">
+      <div class="count muted"><span class="n">0</span><span class="stat-label">Critical</span></div>
+      <div class="count muted"><span class="n">0</span><span class="stat-label">High</span></div>
+      <div class="count brass"><span class="n">1</span><span class="stat-label">Medium</span></div>
+      <div class="count muted"><span class="n">0</span><span class="stat-label">Low</span></div>
+      <div class="count muted"><span class="n">0</span><span class="stat-label">Info</span></div>
+    </div>
+
+    <table class="cover-meta">
+      <tr><th>Document</th><td>HACK-AR-2026-VLLM-TRANSLATION-FILE &nbsp;/&nbsp; security assessment, speech-to-text requests</td></tr>
+      <tr><th>System</th><td>vllm-project/vllm, audio transcription and translation requests</td></tr>
+      <tr><th>Scope</th><td><code>TranscriptionRequest</code> and <code>TranslationRequest</code> <code>file</code> validators</td></tr>
+      <tr><th>Review commit</th><td><code>main</code> @ <code>6865e67</code></td></tr>
+      <tr><th>Upstream</th><td><a href="https://github.com/vllm-project/vllm/pull/55618">PR 55618</a> (merged 8 Sep 2026)</td></tr>
+      <tr><th>Date</th><td>7 September 2026</td></tr>
+      <tr><th>Author</th><td>Hackerbane</td></tr>
+    </table>
+
+    <div class="cover-foot">
+      <a href="https://hackerbane.com">hackerbane.com</a>
+      <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off-->
+      <span>HACK-AR-2026-VLLM-TRANSLATION-FILE</span>
+    </div>
+  </section>
+
+  <div class="page-head">
+    <span class="left">
+      <span class="mini-seal" aria-hidden="true"><span class="stem l"></span><span class="stem r"></span><span class="bar"></span></span>
+      Hackerbane · Assessment Report
+    </span>
+    <span>HACK-AR-2026-VLLM-TRANSLATION-FILE</span>
+  </div>
+  <hr class="hair" />
+
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><span class="toc-num">1</span><span>Executive summary</span></li>
+    <li><span class="toc-num">2</span><span>Scope and method</span></li>
+    <li><span class="toc-num">3</span><span>Findings summary</span></li>
+    <li><span class="toc-num">4</span><span>MED-01: translation skips the transcription string-file check</span></li>
+    <li><span class="toc-num">5</span><span>Remediation record</span></li>
+    <li><span class="toc-num">6</span><span>Disclaimer</span></li>
+  </ol>
+
+  <h2>1 &nbsp; Executive summary</h2>
+  <p>
+    If you have not used vLLM: it is an inference server.
+    The audio routes take a multipart <code>file</code>.
+    Transcription already refuses a string in that field
+    with HTTP 422. Translation did not.
+  </p>
+  <p>
+    On <code>main</code> at commit <code>6865e67</code>:
+  </p>
+  <pre># transcription
+if isinstance(data.get("file"), str):
+    raise HTTPException(status_code=422, detail="... not 'str'.")
+
+# translation
+# stream options and vllm_xargs only</pre>
+  <p>
+    We opened a patch that copies the transcription check in
+    <a href="https://github.com/vllm-project/vllm/pull/55618">PR 55618</a>.
+  </p>
+  <p>
+    Their SECURITY.md lets moderate and low fixes land as
+    public PRs. This is a validator miss, not remote code
+    execution.
+  </p>
+
+  <h3>1.1 &nbsp; The thing to fix first</h3>
+  <table class="grid keep">
+    <thead>
+      <tr><th>#</th><th>ID</th><th>Action</th><th>Status on 5 Oct 2026</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="num">1</td>
+        <td>MED-01</td>
+        <td>Use the same string-file 422 on translation that transcription already uses.</td>
+        <td>Remediated. PR 55618 merged on 8 Sep 2026 as <code>6c73b08</code>.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>2 &nbsp; Scope and method</h2>
+  <p>
+    This is not a full audit of vLLM. I split serving
+    paths and read media URL allowlists, LoRA unload, MCP,
+    and speech-to-text. Redirect re-validation and LoRA
+    engine unload already have open PRs. The finding I
+    can prove with a unit test on current
+    <code>main</code>, and that was not already patched,
+    is the translation <code>file</code> check.
+  </p>
+
+  <table class="grid keep">
+    <tr>
+      <th>In scope</th>
+      <td>
+        <code>vllm/entrypoints/speech_to_text/transcription/protocol.py</code>
+        and
+        <code>translation/protocol.py</code>.
+        Test in
+        <code>tests/entrypoints/speech_to_text/test_audio_request_file_type.py</code>.
+      </td>
+    </tr>
+    <tr>
+      <th>Out of scope</th>
+      <td>
+        Attention kernels. Media-domain redirect hops
+        (open PR 55539). LoRA engine unload (open PRs).
+        SageMaker <code>/adapters</code> auth. Realtime
+        WebSocket size units.
+      </td>
+    </tr>
+    <tr>
+      <th>Method</th>
+      <td>
+        Compare the two <code>model_validator</code>
+        methods. Add a parametrized
+        <code>model_validate({"file": "not-a-file.wav"})</code>
+        case that fails on <code>6865e67</code> for
+        translation and passes with the patch.
+      </td>
+    </tr>
+    <tr>
+      <th>Retest</th>
+      <td>
+        <code>pytest tests/entrypoints/speech_to_text/test_audio_request_file_type.py -q</code>
+      </td>
+    </tr>
+  </table>
+
+  <h2>3 &nbsp; Findings summary</h2>
+  <table class="grid keep">
+    <thead>
+      <tr><th>ID</th><th>Severity</th><th>Title</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>MED-01</td>
+        <td>Medium</td>
+        <td>translation skips the transcription string-file check</td>
+        <td>Remediated (PR 55618)</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    I called this Medium, not High, because a bad
+    <code>file</code> still fails later. The miss is the
+    sibling validator, not a silent success.
+  </p>
+
+  <div class="section-break"></div>
+  <div class="page-head">
+    <span class="left">
+      <span class="mini-seal" aria-hidden="true"><span class="stem l"></span><span class="stem r"></span><span class="bar"></span></span>
+      Hackerbane · Assessment Report
+    </span>
+    <span>MED-01</span>
+  </div>
+  <hr class="hair" />
+
+  <h2>4 &nbsp; MED-01</h2>
+  <div class="finding">
+    <div class="finding-head">
+      <h3 class="finding-id">MED-01 &nbsp; translation skips the transcription string-file check</h3>
+    </div>
+    <div class="finding-meta">
+      <span class="finding-tag medium">Medium</span>
+      <span class="finding-tag">CWE-20</span>
+      <span class="finding-tag proof">Remediated</span>
+    </div>
+    <p class="loc">
+      vllm/entrypoints/speech_to_text/translation/protocol.py ·
+      validate_stream_options
+    </p>
+    <p>
+      Transcription comments that <code>file</code> must
+      be a file-like object, then 422s a string.
+      Translation copies the stream-option half of that
+      validator and skips the file check. After the
+      patch both
+      <code>model_validate({"file": "not-a-file.wav"})</code>
+      calls raise the same 422.
+    </p>
+  </div>
+
+  <h2>5 &nbsp; Remediation record</h2>
+  <table class="grid keep">
+    <thead>
+      <tr><th>When</th><th>What</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>7 Sep 2026</td>
+        <td>
+          Review commit <code>6865e67</code>. MED-01 confirmed.
+          Translation missed the string-file 422.
+        </td>
+      </tr>
+      <tr>
+        <td>7 Sep 2026</td>
+        <td>
+          Opened
+          <a href="https://github.com/vllm-project/vllm/pull/55618">PR 55618</a>.
+          Still open when this note was written.
+        </td>
+      </tr>
+      <tr>
+        <td>8 Sep 2026</td>
+        <td>
+          <code>DarkLight1337</code> merged PR 55618 as <code>6c73b08</code>.
+        </td>
+      </tr>
+      <tr>
+        <td>5 Oct 2026</td>
+        <td>
+          R2. Read the translation validator on main at
+          <code>d0d6e5f</code>: a string <code>file</code> now gets the
+          same 422 as transcription. MED-01 remediated. Renumbered from
+          HB-AR-2026.8.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    To retest MED-01, run the command in section 2.
+  </p>
+
+  <div class="section-break"></div>
+  <div class="page-head">
+    <span class="left">
+      <span class="mini-seal" aria-hidden="true"><span class="stem l"></span><span class="stem r"></span><span class="bar"></span></span>
+      Hackerbane · Assessment Report
+    </span>
+    <span>6 · Disclaimer</span>
+  </div>
+  <hr class="hair" />
+
+  <h2>6 &nbsp; Disclaimer</h2>
+  <p>Read this before you treat anything above as advice.</p>
+
+  <div class="callout">
+    <p>
+      This report documents a point-in-time security assessment of the
+      files and commits named in section 2. The vLLM name on the cover
+      identifies the codebase reviewed and does not imply endorsement.
+    </p>
+    <p>
+      It is not a certificate, warranty, or endorsement of vLLM or of
+      the patch. It makes no claim about the rest of vLLM or about code
+      written after the review commit.
+    </p>
+    <p>
+      We are not telling you to merge, deploy, buy, or sell
+      anything. This is not investment advice, legal advice, or
+      a security guarantee. If you ship software, you own that
+      risk. If you run vLLM audio routes, you own that risk.
+    </p>
+    <p>
+      Hackerbane accepts no liability for how anyone uses
+      this report, for bugs it does not name, or for loss that
+      follows from relying on it. Findings can be wrong,
+      incomplete, or already stale the day after the review
+      commit. Code added after that commit was not reviewed. A
+      retest covers only the checks it names.
+    </p>
+    <p style="margin-bottom:0">
+      You may share this file. Sharing it does not create a
+      contract and does not make the reader a client.
+    </p>
+  </div>
+
+  <div class="caps">
+    <p>This note is provided as-is, as available, with all faults. To the maximum extent the law allows, Hackerbane disclaims every warranty, express or implied, including merchantability, fitness for a particular purpose, title, and non-infringement. No promise that this text is accurate, complete, or free of error, or that any error will be fixed.</p>
+    <p>Nobody may rely on this note as a professional engagement. It is not financial, tax, legal, or regulatory advice. No third party is a beneficiary of it.</p>
+  </div>
+
+  <h3>Severity words in this note</h3>
+  <table class="grid keep">
+    <tr><th>Critical</th><td>Funds or safety, exploitable as scoped. An attacker with the access the threat model grants can take value or break a safety property now.</td></tr>
+    <tr><th>High</th><td>Serious, less immediate than critical. Exploitable with a precondition that is realistic but not free: a specific role, a market state, a second bug.</td></tr>
+    <tr><th>Medium</th><td>Bounded loss or a broken assumption that does not yet have an exploit path in scope. Fix before the next release.</td></tr>
+    <tr><th>Low</th><td>Defense in depth. No direct loss path today; removes a step from a future one.</td></tr>
+    <tr><th>Informational</th><td>An observation with no security impact as scoped. Hygiene, clarity, or a note for the next reviewer.</td></tr>
+  </table>
+
+  <p>
+    The coloured bars are labels. The word High or Medium is
+    what counts.
+  </p>
+
+</div>
+<aside class="hb-cta" aria-label="Request a security audit">
+  <p class="hb-cta-k">Work with Hackerbane</p>
+  <h2>Deploying AI agents, tool-calling, or inference infrastructure?</h2>
+  <p>Send the repository and target launch date for a written scope and fixed quote within two business days. Focused PR reviews start at $5,000; full audits start at $18,000.</p>
+  <div class="hb-cta-actions">
+    <a class="hb-cta-btn" href="https://hackerbane.com/request?from=report-vllm-translation-string-file">Request an audit</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/ai">AI security audits</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/downloads/hackerbane-security-and-confidentiality.pdf">Security &amp; Confidentiality Brief (PDF)</a>
+  </div>
+</aside>
+</body>
+</html>

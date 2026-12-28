@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>reth EIP-7928 security audit | Hackerbane</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <meta name="description" content="Security audit of reth's EIP-7928 block-level access lists. Empty 7002, 7251, and 8282 predeploys are accepted; EELS and geth reject them.">
+  <link rel="canonical" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-reth-eip-7928.html">
+  <link rel="alternate" hreflang="en" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-reth-eip-7928.html">
+  <link rel="alternate" hreflang="x-default" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-reth-eip-7928.html">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Hackerbane">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="reth EIP-7928 security audit | Hackerbane">
+  <meta property="og:description" content="Security audit of reth's EIP-7928 block-level access lists. Empty 7002, 7251, and 8282 predeploys are accepted; EELS and geth reject them.">
+  <meta property="og:url" content="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-reth-eip-7928.html">
+  <meta property="og:image" content="https://hackerbane.com/og?title=reth%20EIP-7928%20security%20audit">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="reth EIP-7928 security audit | Hackerbane">
+  <meta property="article:published_time" content="2026-09-20">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="reth EIP-7928 security audit | Hackerbane">
+  <meta name="twitter:description" content="Security audit of reth's EIP-7928 block-level access lists. Empty 7002, 7251, and 8282 predeploys are accepted; EELS and geth reject them.">
+  <meta name="twitter:image" content="https://hackerbane.com/og?title=reth%20EIP-7928%20security%20audit">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","name":"reth EIP-7928 BALs","headline":"reth EIP-7928 BALs","abstract":"Security audit of reth's EIP-7928 block-level access lists. Empty 7002, 7251, and 8282 predeploys are accepted; EELS and geth reject them.","description":"Security audit of reth's EIP-7928 block-level access lists. Empty 7002, 7251, and 8282 predeploys are accepted; EELS and geth reject them.","url":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-reth-eip-7928.html","datePublished":"2026-09-20","inLanguage":"en","author":{"@id":"https://hackerbane.com/#organization"},"publisher":{"@id":"https://hackerbane.com/#organization"},"mainEntityOfPage":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-reth-eip-7928.html"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://hackerbane.com"},{"@type":"ListItem","position":2,"name":"Audit reports","item":"https://hackerbane.com/reports"},{"@type":"ListItem","position":3,"name":"reth EIP-7928 BALs","item":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-reth-eip-7928.html"}]}</script>
+  <style id="hb-hire-css">
+    .hb-hire { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; font-size: 10.5pt; line-height: 1.4; text-align: center; background: #0c0e0d; color: #f3f4f1; padding: 12px 16px; }
+    .hb-hire a { color: #c9a45c; }
+    .hb-cta { max-width: 210mm; margin: 28px auto 0; padding: 22px 24px; background: #0c0e0d; color: #f3f4f1; border: 1px solid #2b2c29; border-top: 2px solid #d4b46a; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; }
+    .hb-cta-k { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 8pt; letter-spacing: 0.14em; text-transform: uppercase; color: #d4b46a; margin: 0 0 6px; }
+    .hb-cta h2 { margin: 0 0 8px; font-size: 15pt; font-weight: 600; color: #f3f4f1; border: 0; padding: 0; }
+    .hb-cta p { margin: 0 0 14px; font-size: 10pt; color: #c5c7c1; max-width: 64ch; }
+    .hb-cta-actions { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+    .hb-cta-btn { display: inline-block; background: #d4b46a; color: #050505 !important; font-weight: 600; font-size: 9.5pt; padding: 9px 16px; text-decoration: none; border-radius: 4px; }
+    .hb-cta-link { color: #d4b46a !important; font-size: 9.5pt; text-decoration: underline; }
+    @media print { .hb-hire, .hb-cta { display: none !important; } }
+  </style>
+  <style>
+@font-face { font-family: Manrope; font-style: normal; font-weight: 200 800;
+  font-display: swap; src: url("/fonts/manrope-latin-wght.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400;
+  font-display: swap; src: url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500;
+  font-display: swap; src: url("/fonts/ibm-plex-mono-latin-500.woff2") format("woff2"); }
+:root {
+  --cover: #0c0e0d; --ink: #f3f4f1; --gold: #c9a45c; --sheet: #ffffff;
+  --body: #161716; --muted: #5c5e5a; --rule: #d9dbd4; --hair: #2a2c29;
+  --crit: #c45c5c; --high: #c47a3a; --med: #b39a3a; --low: #4a7a88; --info: #6a6c68;
+  --chip-crit: #8a3d3d; --chip-high: #7a4e2e; --chip-med: #6b5e2a; --chip-low: #355560; --chip-info: #3a3c3a;
+}
+* { box-sizing: border-box; }
+html { scrollbar-gutter: stable; }
+html, body { margin: 0; padding: 0; background: var(--sheet); color: var(--body);
+  font-family: Manrope, "Segoe UI", Tahoma, sans-serif; font-size: 10pt; line-height: 1.45;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+h1,h2,h3 { font-weight: 650; letter-spacing: -0.02em; color: var(--body); }
+h2 { font-size: 22pt; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1.5px solid var(--body); }
+h3 { font-size: 13pt; margin: 18px 0 8px; }
+p { margin: 0 0 10px; }
+a { color: inherit; }
+code, .mono, th, .kicker, .toc-n, .chip, .meta-k, .fn, .page-head, .cover-meta, .foot {
+  font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; }
+code { font-size: 8.8pt; }
+.wrap { max-width: 210mm; margin: 0 auto; padding: 0 16mm 24px; }
+.page-head { font-size: 8pt; color: var(--muted); letter-spacing: 0.04em; padding: 10px 0 14px;
+  border-bottom: 1px solid var(--rule); margin-bottom: 18px; }
+.section { page-break-before: always; padding-top: 4px; }
+.section.first-body { page-break-before: auto; }
+
+/* cover */
+.cover { background: var(--cover); color: var(--ink); width: 210mm; height: 297mm; min-height: 297mm;
+  margin: 0 auto; padding: 14mm 16mm 18mm; page-break-after: always; position: relative; overflow: hidden; }
+.cover:before { content: ""; position: absolute; inset: 8mm; border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); pointer-events: none; }
+.cover-inner { position: relative; min-height: 273mm; display: flex; flex-direction: column; }
+.cover-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.hmark { width: 34px; height: 34px; border: 1.5px solid var(--gold); color: var(--ink);
+  display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16pt; }
+.word { font-size: 18pt; font-weight: 650; letter-spacing: -0.03em; }
+.cover-id { text-align: right; font-size: 8pt; color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase;
+  font-family: "IBM Plex Mono", monospace; line-height: 1.45; }
+.cover-kicker { margin: 28mm 0 8px; color: var(--gold); font-size: 8.5pt; letter-spacing: 0.18em; text-transform: uppercase;
+  font-family: "IBM Plex Mono", monospace; font-weight: 500; }
+.cover h1 { color: var(--ink); font-size: 28pt; line-height: 1.05; margin: 0 0 14px; border: 0; padding: 0; }
+.cover-lede { max-width: 62ch; font-size: 11pt; line-height: 1.4; color: color-mix(in srgb, var(--ink) 78%, transparent); margin-bottom: 18px; }
+.cover-lede code { color: inherit; font-size: 10pt; }
+.tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 8px 0 28mm; }
+.tile { min-height: 92px; padding: 14px 10px 10px; color: #f3f4f1; }
+.tile .n { font-size: 26pt; font-weight: 650; display: block; line-height: 1; }
+.tile .l { font-size: 7.5pt; letter-spacing: 0.14em; text-transform: uppercase; margin-top: 8px;
+  font-family: "IBM Plex Mono", monospace; opacity: 0.9; }
+.tile.crit { background: var(--chip-crit); }
+.tile.high { background: var(--chip-high); }
+.tile.med { background: var(--chip-med); }
+.tile.low { background: var(--chip-low); }
+.tile.info { background: var(--chip-info); color: #c8cac4; }
+.cover-meta { margin-top: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 18px; font-size: 8.5pt; }
+.cover-meta .k { color: color-mix(in srgb, var(--ink) 55%, transparent); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px; }
+.cover-meta .v { color: var(--ink); font-family: Manrope, sans-serif; font-size: 10pt; line-height: 1.3; }
+.cover-foot { position: absolute; left: 16mm; right: 16mm; bottom: 9mm; display: flex; justify-content: space-between;
+  font-size: 7.5pt; color: color-mix(in srgb, var(--ink) 45%, transparent); font-family: "IBM Plex Mono", monospace; }
+
+/* toc */
+.toc { list-style: none; padding: 8px 0 0; margin: 0; }
+.toc li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0;
+  border-bottom: 1px solid var(--rule); font-size: 11pt; }
+.toc-n { color: var(--muted); width: 2.2em; flex: none; }
+.toc-r { color: var(--muted); font-size: 9pt; font-family: "IBM Plex Mono", monospace; }
+
+/* exec */
+.verdict { border-left: 4px solid #8a6a32; background: #f4f2ea; padding: 12px 14px; margin: 14px 0 16px; }
+.verdict strong { font-size: 12.5pt; display: block; margin-bottom: 4px; }
+.verdict .sub { font-size: 8.5pt; color: var(--muted); font-family: "IBM Plex Mono", monospace; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 16px; }
+.stat { border: 1px solid var(--rule); padding: 10px 10px 8px; background: #fafaf7; }
+.stat .n { font-size: 20pt; font-weight: 650; line-height: 1; }
+.stat .l { font-size: 8pt; color: var(--muted); margin-top: 4px; }
+.stat.c { border-top: 3px solid var(--crit); }
+.stat.h { border-top: 3px solid var(--high); }
+.stat.m { border-top: 3px solid var(--med); }
+.stat.lo { border-top: 3px solid var(--low); }
+.stat.i { border-top: 3px solid var(--info); }
+.stat.z { border-top: 3px solid var(--rule); }
+.lim { margin-top: 14px; }
+.lim .kicker { color: var(--gold); letter-spacing: 0.12em; font-size: 8pt; margin-bottom: 6px; }
+
+/* tables */
+table.grid { width: 100%; border-collapse: collapse; font-size: 9pt; margin: 8px 0 16px; }
+table.grid th { text-align: left; font-weight: 500; font-size: 7.5pt; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--gold); border-bottom: 1px solid var(--body); padding: 6px 8px 6px 0; }
+table.grid td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.grid td:first-child { font-family: "IBM Plex Mono", monospace; font-size: 8.5pt; }
+.sev-c { color: var(--crit); font-weight: 650; }
+.sev-h { color: var(--high); font-weight: 650; }
+.sev-m { color: var(--med); font-weight: 650; }
+.sev-l { color: var(--low); font-weight: 650; }
+.sev-i { color: var(--info); font-weight: 650; }
+
+/* risk */
+.risk-row { display: grid; grid-template-columns: 150px 1fr; gap: 24px; align-items: center; margin: 10px 0 18px; }
+.donut { width: 140px; height: 140px; border-radius: 50%;
+  background: conic-gradient(#c47a3a 0 32.7deg, #b39a3a 32.7deg 65.5deg, #4a7a88 65.5deg 131deg, #8a8c86 131deg 360deg);
+  display: flex; align-items: center; justify-content: center; }
+.donut-inner { width: 86px; height: 86px; background: #fff; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.donut-inner .n { font-size: 22pt; font-weight: 650; line-height: 1; }
+.donut-inner .l { font-size: 8pt; color: var(--muted); }
+.legend { font-size: 9.5pt; }
+.legend div { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--rule); }
+.sw { display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: middle; }
+.bar { display: grid; grid-template-columns: 170px 1fr 24px; gap: 8px; align-items: center; font-size: 9.5pt; margin: 4px 0; }
+.bar .track { height: 10px; background: #eceee8; }
+.bar .fill { height: 10px; background: #8a8c86; }
+.note { font-size: 8.5pt; color: var(--muted); margin: 6px 0 14px; }
+
+/* finding */
+.finding { page-break-before: always; }
+.finding-lead { font-size: 8.5pt; color: var(--muted); font-family: "IBM Plex Mono", monospace; margin: 0 0 8px; }
+.f-card { border: 1px solid var(--body); margin-bottom: 14px; }
+.f-card h3 { margin: 0; padding: 12px 14px; font-size: 14pt; border-bottom: 1px solid var(--rule); }
+.fn { color: var(--muted); margin-right: 6px; }
+.f-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.f-cell { padding: 8px 14px; border-bottom: 1px solid var(--rule); }
+.f-cell.wide { grid-column: 1 / -1; }
+.f-grid .f-cell:nth-child(odd) { border-right: 1px solid var(--rule); }
+.meta-k { font-size: 7.5pt; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.steps { list-style: none; padding: 0; margin: 0 0 12px; }
+.steps li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; margin: 0 0 8px; break-inside: avoid; page-break-inside: avoid; }
+.kicker { color: var(--gold); letter-spacing: 0.12em; font-size: 8pt; text-transform: uppercase; margin: 14px 0 6px; font-weight: 500; break-after: avoid; }
+.steps .num { width: 20px; height: 20px; border: 1px solid var(--body); border-radius: 50%;
+  text-align: center; font-size: 8.5pt; line-height: 18px; font-family: "IBM Plex Mono", monospace; }
+pre.code { background: #f3f4f1; border: 1px solid var(--rule); padding: 10px 12px; font-size: 8pt;
+  overflow: hidden; white-space: pre-wrap; font-family: "IBM Plex Mono", monospace; margin: 0 0 8px; }
+.cap { font-size: 8pt; color: var(--muted); font-style: italic; margin: 0 0 12px; }
+.ev { font-size: 8.5pt; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 8px; margin-top: 10px; }
+
+.maturity .grade { font-family: "IBM Plex Mono", monospace; font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.08em; }
+.obs { margin: 0 0 14px; }
+.obs h3 { font-size: 11.5pt; margin: 0 0 4px; }
+.pri-row { display: flex; gap: 18px; margin: 8px 0 12px; font-family: "IBM Plex Mono", monospace; font-size: 10pt; }
+
+.closer { text-align: center; padding: 28px 0 8px; color: var(--muted); font-size: 9pt; }
+
+@page { size: A4; margin: 14mm 14mm 16mm 14mm; background: #fff;
+  @top-left { content: "paradigmxyz / reth · 20 September 2026"; font-family: "IBM Plex Mono", monospace; font-size: 8pt; color: #5c5e5a; }
+  @bottom-left { content: "Hackerbane · reth EIP-7928"; font-family: "IBM Plex Mono", monospace; font-size: 7.5pt; color: #5c5e5a; }
+  @bottom-center { content: counter(page); font-family: "IBM Plex Mono", monospace; font-size: 7.5pt; color: #5c5e5a; }
+  @bottom-right { content: "HACK-AR-2026-RETH-EIP-7928 R1"; font-family: "IBM Plex Mono", monospace; font-size: 7.5pt; color: #5c5e5a; }
+}
+@page:first { margin: 0; background: #0c0e0d;
+  @top-left { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }
+@media screen {
+  html, body { background: #050505; }
+  .cover, .wrap { width: min(210mm, 100%); margin: 0 auto; }
+  .cover { height: auto; }
+  .wrap { background: var(--sheet); box-shadow: 0 28px 80px rgb(0 0 0 / 0.55); }
+}
+@media print {
+  .page-head { display: none; }
+  .wrap { width: auto; max-width: none; padding-left: 0; padding-right: 0; }
+  .cover { width: 210mm; height: 297mm; min-height: 297mm; margin: 0; }
+  a { text-decoration: none; }
+}
+</style>
+</head>
+<body>
+<div class="hb-hire" role="navigation" aria-label="Related work and services"><a href="https://hackerbane.com/research/eip-7928-geth-reth">Compare go-ethereum and reth on EIP-7928</a> <a href="https://hackerbane.com/blockchain-infrastructure-audit">Blockchain infrastructure audits</a> <a href="https://hackerbane.com/request">Request an audit</a></div>
+<section class="cover">
+  <div class="cover-inner">
+    <div class="cover-top">
+      <div class="brand"><div class="hmark">H</div><div class="word">Hackerbane</div></div>
+      <div class="cover-id">HACK-AR-2026-RETH-EIP-7928<br>R1 · 20 September 2026</div>
+    </div>
+    <div class="cover-kicker">Cumulative security assessment</div>
+    <h1>reth EIP-7928 BALs</h1>
+    <p class="cover-lede">At commit <code>1136e114</code> we reviewed paradigmxyz/reth Amsterdam
+    block-level access lists (engine tree, eth/71 wire, alloy-evm system calls, revm BalWrites)
+    against EIP-7928, the Engine API, EELS, and geth blocktest. This R1 baseline tests whether a
+    received BAL, empty system predeploys, and the Engine timestamp contract still leave a safe
+    consensus surface. Eleven findings remain open; evidence through 20 September 2026.</p>
+    <div class="tiles">
+      <div class="tile crit"><span class="n">0</span><span class="l">Critical</span></div>
+      <div class="tile high"><span class="n">1</span><span class="l">High</span></div>
+      <div class="tile med"><span class="n">1</span><span class="l">Medium</span></div>
+      <div class="tile low"><span class="n">2</span><span class="l">Low</span></div>
+      <div class="tile info"><span class="n">7</span><span class="l">Informational</span></div>
+    </div>
+    <div class="cover-meta">
+      <div><div class="k">Review effort</div><div class="v">Protocol review 19-20 September 2026<br>Spec matrix reused from the EIP-7928 audit</div></div>
+      <div><div class="k">Review period</div><div class="v">19 September 2026<br>to 20 September 2026</div></div>
+      <div><div class="k">Prepared for</div><div class="v">paradigmxyz / reth<br>Amsterdam BAL surface</div></div>
+      <div><div class="k">Prepared by</div><div class="v">Hackerbane</div></div>
+      <div><div class="k">Findings</div><div class="v">11 recorded<br>11 outstanding</div></div>
+      <div><div class="k">Review commit</div><div class="v">1136e1140023de2468e395a2633cf90cd3d03780</div></div>
+      <div><div class="k">Report</div><div class="v">HACK-AR-2026-RETH-EIP-7928<br>R1</div></div>
+    </div>
+  </div>
+  <div class="cover-foot"><span>Hackerbane · reth EIP-7928</span><span>1</span><span>HACK-AR-2026-RETH-EIP-7928 R1</span></div>
+</section>
+
+<div class="wrap">
+<section class="section first-body">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Contents</h2>
+  <ol class="toc"><li><span><span class="toc-n">01</span> Executive summary</span><span class="toc-r">Verdict, effort, limitations</span></li><li><span><span class="toc-n">02</span> Risk overview</span><span class="toc-r">11 findings</span></li><li><span><span class="toc-n">03</span> Scope and methodology</span><span class="toc-r">7 components</span></li><li><span><span class="toc-n">04</span> Scope boundaries and test treatment</span><span class="toc-r">1 table</span></li><li><span><span class="toc-n">05</span> Security invariants and how they were assessed</span><span class="toc-r">1 table</span></li><li><span><span class="toc-n">06</span> System surface</span><span class="toc-r">3 tables</span></li><li><span><span class="toc-n">07</span> Coverage and what remains</span><span class="toc-r">3 tables</span></li><li><span><span class="toc-n">08</span> Conditions for a defensible release decision</span><span class="toc-r">2 tables</span></li><li><span><span class="toc-n">09</span> Codebase maturity</span><span class="toc-r">8 dimensions</span></li><li><span><span class="toc-n">10</span> Summary of findings</span><span class="toc-r">11 recorded</span></li><li><span><span class="toc-n">11</span> Detailed findings</span><span class="toc-r">11 write-ups</span></li><li><span><span class="toc-n">12</span> Additional follow-through items</span><span class="toc-r">4 not counted</span></li><li><span><span class="toc-n">13</span> Remediation priorities</span><span class="toc-r">3 tiers</span></li><li><span><span class="toc-n">14</span> Retest record</span><span class="toc-r">0 verified</span></li><li><span><span class="toc-n">15</span> Appendix A: Evidence register</span><span class="toc-r">13 series</span></li><li><span><span class="toc-n">16</span> Appendix B: What held up</span><span class="toc-r">4 controls</span></li><li><span><span class="toc-n">17</span> Appendix C: Reconciliation and traceable records</span><span class="toc-r">5 tables</span></li><li><span><span class="toc-n">18</span> Appendix D: Document control and terms</span><span class="toc-r">R1</span></li></ol>
+</section>
+
+<section class="section" id="s01">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Executive summary</h2>
+  <div class="verdict">
+    <strong>One outstanding High requires a code check before Amsterdam activation on any chain that might omit system predeploys; 11 of 11 recorded findings remain open.</strong>
+    <div class="sub">11 findings recorded · 11 outstanding · 0 verified fixed · review 19-20 September 2026</div>
+  </div>
+  <div class="stats">
+    <div class="stat z"><div class="n">11</div><div class="l">Findings recorded</div></div>
+    <div class="stat c"><div class="n">0</div><div class="l">Critical</div></div>
+    <div class="stat h"><div class="n">1</div><div class="l">High</div></div>
+    <div class="stat m"><div class="n">1</div><div class="l">Medium</div></div>
+    <div class="stat lo"><div class="n">2</div><div class="l">Low</div></div>
+    <div class="stat i"><div class="n">7</div><div class="l">Informational</div></div>
+    <div class="stat z"><div class="n">0</div><div class="l">Verified fixed</div></div>
+  </div>
+  <p>reth at <code>1136e114</code> does not split from EELS on any input reachable on a
+  correctly configured Amsterdam chain. The 74 EIP-7928 rows, 12 Engine API rows and 29 spec-audit
+  edge cases that were re-traced agree with EELS on the verdict and the BAL bytes, except where
+  this report records a named divergence. The High is empty system predeploys
+  (HACK-RETH-01): alloy-evm 0.39.0 never checks that the 7002, 7251 and 8282 contracts have
+  code, so a chain that activates the fork without them accepts blocks EELS and geth reject. That
+  rating is conditional on that genesis; each finding states its prerequisites. Mainnet and any
+  chain that deployed those contracts before the fork do not meet them.</p>
+  <p>Hackerbane reviewed <code>paradigmxyz/reth</code> at <code>1136e1140023de2468e395a2633cf90cd3d03780</code>. Report date is
+  20 September 2026. Scope is the Amsterdam BAL surface listed in section 3. Signing, snap-sync catch-up,
+  <code>eth_getBlockAccessList</code> formatting, tracing, and era export were out of scope. The
+  work reused the EIP-7928 spec matrix (EIP <code>d2a64c2d</code>, Engine API
+  <code>465d1b98</code>, EELS <code>d4c28bfe7</code>) and added implementation mapping, line
+  review, probes, libFuzzer, geth blocktest, and reth package tests.</p>
+  <p>The findings concentrate in two patterns. The first is a missing validity check at the
+  system-call boundary: empty 7002/7251/8282 code is Success in revm and the block continues
+  (HACK-RETH-01). The second is that several BAL rules are true only after a rebuilt-hash
+  compare: same-index netting is wrong on a double commit the executor does not perform
+  (HACK-RETH-02), the eth/71 decoder has no item cap (HACK-RETH-03), and structural
+  BAL rules are not checked at decode (HACK-RETH-11). Engine <code>newPayloadV5</code> /
+  <code>forkchoiceUpdatedV4</code> miss a <code>-38005</code> arm (HACK-RETH-04).</p>
+  <p>Parts of the design held up, with limits worth stating. Parallel workers execute against the
+  received BAL before its hash is checked, and the rebuilt-list hash compare still rejects a lie;
+  workers only read entries below their own index. Spec alignment on the 74 EIP rows holds except
+  the named divergences. Passphrases and shell injection are not in this tree. Set against that,
+  hive consume-engine and a live reth <code>engine_newPayloadV5</code> were not run, and
+  HACK-RETH-02 was not replayed as sealed BAL bytes through the block executor.</p>
+  <div class="lim">
+    <div class="kicker">Limitations</div>
+    <p>This was a time-boxed review of the Amsterdam BAL surface against a single reth commit and
+    the pinned crates. It is a best-effort assessment and no review of this shape can be exhaustive.
+    Testing used EELS, EEST fill, crate probes, libFuzzer, geth <code>evm blocktest</code> 1.17.6
+    <code>a5b90d2a</code>, and reth package tests on throwaway Vultr hosts. No live chain, no reth
+    node binary, no hive consume-engine, and no mainnet key were exercised. Besu, nethermind, and
+    erigon were not run on the empty-predeploy fixture. Several ratings are conditional on
+    genesis or on a future executor reorder, and those conditions are stated in each finding's
+    prerequisites.</p>
+  </div>
+</section>
+
+<section class="section" id="s02">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Risk overview</h2>
+  <div class="risk-row">
+    <div class="donut"><div class="donut-inner"><span class="n">11</span><span class="l">findings</span></div></div>
+    <div class="legend">
+      <div><span><span class="sw" style="background:#c45c5c"></span>Critical</span><span>0</span></div>
+      <div><span><span class="sw" style="background:#c47a3a"></span>High</span><span>1</span></div>
+      <div><span><span class="sw" style="background:#b39a3a"></span>Medium</span><span>1</span></div>
+      <div><span><span class="sw" style="background:#4a7a88"></span>Low</span><span>2</span></div>
+      <div><span><span class="sw" style="background:#8a8c86"></span>Informational</span><span>7</span></div>
+      <div><span><span class="sw" style="background:#d0d0d0"></span>Undetermined</span><span>0</span></div>
+    </div>
+  </div>
+  <p class="note">Counts exclude 0 withdrawn findings. Every number on this page is computed from the finding records; none is typed by hand. I-01 (missing BalWrites tests) is folded into HACK-RETH-02 and is not a twelfth card.</p>
+  <h3>Severity against difficulty</h3>
+  <p>Severity is what could happen. Difficulty is how hard the issue is to reach. They are scored separately because an easy low can outrank a hard high, and a single number hides that.</p>
+  <table class="grid">
+    <thead><tr><th>Severity ↓ / Difficulty →</th><th>Low</th><th>Medium</th><th>High</th><th>Undetermined</th><th>Total</th></tr></thead>
+    <tbody>
+      <tr><td class="sev-h">High</td><td>-</td><td>-</td><td>1</td><td>-</td><td>1</td></tr>
+      <tr><td class="sev-m">Medium</td><td>-</td><td>-</td><td>1</td><td>-</td><td>1</td></tr>
+      <tr><td class="sev-l">Low</td><td>1</td><td>1</td><td>-</td><td>-</td><td>2</td></tr>
+      <tr><td class="sev-i">Informational</td><td>6</td><td>1</td><td>-</td><td>-</td><td>7</td></tr>
+    </tbody>
+  </table>
+  <h3>Findings by category</h3>
+  <div class="bar"><span>Consensus</span><div class="track"><div class="fill" style="width:33%"></div></div><span>1</span></div>
+  <div class="bar"><span>State &amp; Correctness</span><div class="track"><div class="fill" style="width:100%"></div></div><span>3</span></div>
+  <div class="bar"><span>Availability</span><div class="track"><div class="fill" style="width:33%"></div></div><span>1</span></div>
+  <div class="bar"><span>Input Validation</span><div class="track"><div class="fill" style="width:67%"></div></div><span>2</span></div>
+  <div class="bar"><span>Encoding</span><div class="track"><div class="fill" style="width:67%"></div></div><span>2</span></div>
+  <div class="bar"><span>Documentation</span><div class="track"><div class="fill" style="width:33%"></div></div><span>1</span></div>
+  <div class="bar"><span>Configuration</span><div class="track"><div class="fill" style="width:33%"></div></div><span>1</span></div>
+</section>
+
+<section class="section" id="s03">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Scope and methodology</h2>
+  <h3>What was reviewed</h3>
+  <table class="grid">
+    <thead><tr><th>Component</th><th>Path</th><th>Revision</th></tr></thead>
+    <tbody>
+      <tr><td>Execution client</td><td>paradigmxyz/reth engine tree, payload validator, eth-wire-types, ethereum payload, consensus</td><td>1136e1140023de2468e395a2633cf90cd3d03780</td></tr>
+      <tr><td>EVM / BAL builder</td><td>bluealloy/revm state, database-interface, handler, interpreter</td><td>4535a5786fb90b25eebe2d5bb49d3954f1e6d546</td></tr>
+      <tr><td>Block executor / system calls</td><td>alloy-evm 0.39.0 crates.io</td><td>checksum 7b6bd5f7e5ce9858bac99275e3f548c3b63bb3e5806da0142dc0b2f518d3ec4a</td></tr>
+      <tr><td>BAL types and RLP</td><td>alloy-eip7928 0.4.10 crates.io</td><td>checksum 1cb19c9d53b507960f649e5689f7098e556696023fe1b57b67f2181ed54bc5b7</td></tr>
+      <tr><td>EIP text</td><td>EIP-7928</td><td>d2a64c2d</td></tr>
+      <tr><td>Engine API</td><td>execution-apis amsterdam.md</td><td>465d1b98</td></tr>
+      <tr><td>Reference</td><td>EELS forks/amsterdam, EEST fill</td><td>d4c28bfe7</td></tr>
+    </tbody>
+  </table>
+  <h3>What was actually built and run</h3>
+  <p>A commit identifies what was written; it does not identify what was executed. The tree hashes and artifact digests below pin the state the findings were produced against.</p>
+  <table class="grid">
+    <thead><tr><th>Repository</th><th>Commit</th><th>Tree</th></tr></thead>
+    <tbody>
+      <tr><td>reth</td><td>1136e1140023de2468e395a2633cf90cd3d03780</td><td>8300fa83216a67cf0c44af367eb40e9a0b333fee</td></tr>
+      <tr><td>revm</td><td>4535a5786fb90b25eebe2d5bb49d3954f1e6d546</td><td>9bb9576a8b4fcc0d3f75784bdfddf5e031effcd7</td></tr>
+    </tbody>
+  </table>
+  <table class="grid">
+    <thead><tr><th>Artifact</th><th>SHA-256 / checksum</th></tr></thead>
+    <tbody>
+      <tr><td>reth Cargo.lock</td><td>cc123692864221a97cf1bc8ceb95e19a9086a3e64d4eab2c4772d2bff52e061f</td></tr>
+      <tr><td>alloy-evm 0.39.0 crates.io</td><td>7b6bd5f7e5ce9858bac99275e3f548c3b63bb3e5806da0142dc0b2f518d3ec4a</td></tr>
+      <tr><td>alloy-eip7928 0.4.10 crates.io</td><td>1cb19c9d53b507960f649e5689f7098e556696023fe1b57b67f2181ed54bc5b7</td></tr>
+      <tr><td>geth evm 1.17.6-unstable</td><td>a5b90d2a (2026-09-18)</td></tr>
+    </tbody>
+  </table>
+  <h3>What was not reviewed</h3>
+  <p>Snap-sync BAL catch-up (<code>crates/snap-sync/</code>, about 2,500 lines) beyond the decode bound.
+  RPC <code>eth_getBlockAccessList</code> result formatting. Tracing / <code>debug_</code> endpoints.
+  Era export. Consensus-layer SSZ pruning (7928-64). Live mainnet. A reth node binary and hive
+  consume-engine. Besu, nethermind, and erigon. Those absences are also listed in coverage.</p>
+  <h3>Method</h3>
+  <ul>
+    <li>Manual source review of the primary 11,344-line set and BAL/Amsterdam hunks of shared files (ethereum-protocol-audit phases 0-9).</li>
+    <li>Normative matrix of 74 EIP rows plus 12 Engine API, 8 type, 7 constant and 5 formula rows, reused from the spec audit and re-verified against unchanged pins.</li>
+    <li>Implementation map: 106 rows to file:line; 1 MISSING (ENG-03, now HACK-RETH-04).</li>
+    <li>Bug-class sweep: 104 IDs, 74 applicable.</li>
+    <li>Differential: 34 edge cases. EC-34 run on EELS, geth, and alloy-evm.</li>
+    <li>Crate probes, libFuzzer (Bal decode, wire decode, BalWrites), cargo-audit 0.22.2, clippy on revm-state and alloy-eip7928.</li>
+    <li>geth <code>evm blocktest</code> and reth package tests on throwaway Vultr VMs, then destroyed.</li>
+  </ul>
+  <h3>System overview</h3>
+  <p>reth executes a received Amsterdam block on two paths. Worker threads execute transactions
+  speculatively against the received BAL as a state oracle before its hash is validated. A
+  canonical State with <code>with_bal_builder()</code> commits the worker results in transaction
+  order and rebuilds the BAL. The outer payload validator hash-compares the rebuilt BAL against
+  the header. Soundness of that design against a lying builder was the central review question.</p>
+  <h3>Trust model</h3>
+  <p>The consensus client is trusted to send Engine methods that match the fork table. Peers are
+  not trusted on eth/71 BAL bodies. A builder is not trusted on received BAL contents; the rebuilt
+  hash is. System predeploys are assumed present on a correctly launched chain; HACK-RETH-01
+  is the case where that assumption fails. revm BalWrites is trusted to net one commit per index;
+  HACK-RETH-02 is the case where a second commit arrives.</p>
+  <h3>Reproduction environment</h3>
+  <p>Local WSL: 32 cores, 11 GB RAM, about 6-13 GB disk. Vultr vc2-4c-8gb for geth blocktest;
+  vhp-8c-16gb-amd, rustc 1.95.0, for reth package tests. Both instances destroyed after the run.
+  No mainnet key or live fund was touched.</p>
+  <h3>Engagement timeline</h3>
+  <table class="grid">
+    <thead><tr><th>Date</th><th>Event</th></tr></thead>
+    <tbody>
+      <tr><td>19 September 2026</td><td>Review start (00-setup 22:05Z). Pins frozen at reth 1136e114.</td></tr>
+      <tr><td>20 September 2026</td><td>EELS, EEST, geth, libFuzzer, reth cargo tests. Evidence cut-off for this R1.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="section" id="s04">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Scope boundaries and test treatment</h2>
+  <p>The assessed product is reth's Amsterdam BAL implementation at the pinned commit, plus the
+  alloy-evm, alloy-eip7928 and revm crates that commit pins. GitHub identity was used for
+  versioning.</p>
+  <h3>How each boundary was treated</h3>
+  <table class="grid">
+    <thead><tr><th>Boundary</th><th>Treatment</th></tr></thead>
+    <tbody>
+      <tr><td>Primary scope</td><td>reth BAL engine path, eth/71 decoder, alloy-evm system calls, revm BalWrites, alloy-eip7928 types, Engine timestamp arms.</td></tr>
+      <tr><td>Dependency integration</td><td>EELS and geth used as oracles on the empty-predeploy fixture. No full independent audit of geth, EELS, or alloy is claimed beyond the cited paths.</td></tr>
+      <tr><td>Permitted test setting</td><td>Owned crate probes, EEST fill, libFuzzer, throwaway cloud VMs, disposable fixtures. No public-network peering.</td></tr>
+      <tr><td>Excluded</td><td>Snap-sync catch-up, RPC formatting, tracing, era export, hive, live Engine RPC, other ELs, host security.</td></tr>
+      <tr><td>Working-tree treatment</td><td>Audit vectors and this report live outside the frozen reth tree. No product remediation was performed for this report.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="section" id="s05">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Security invariants and how they were assessed</h2>
+  <p>Requirements were taken from EIP-7928, the Engine API amsterdam.md, and EELS
+  <code>process_checked_system_transaction</code> / <code>apply_body</code>. The threat model
+  includes a lying builder, a malicious eth/71 peer, a mis-versioned CL, and a genesis that omits
+  system contracts. Those prerequisites are not interchangeable.</p>
+  <table class="grid">
+    <thead><tr><th>Requirement / invariant</th><th>Assessment result</th><th>Related findings</th></tr></thead>
+    <tbody>
+      <tr><td>R01 · Empty 7002/7251/8282 code makes every subsequent block invalid.</td><td>Failed on alloy-evm 0.39.0. EELS InvalidBlock. geth empty system contract. reth-shaped executor BLOCK_OK.</td><td>01</td></tr>
+      <tr><td>R02 · Rebuilt BAL hash matches the header; a lying received list cannot commit.</td><td>Held on the traced path (validation.rs hash compare). Workers read only index &lt; current.</td><td>-</td></tr>
+      <tr><td>R03 · Same-index writes net against the pre-index value.</td><td>Failed on the primitive; unreachable on alloy-evm 0.39.0 one-commit-per-index.</td><td>02</td></tr>
+      <tr><td>R04 · eth/71 BlockAccessLists decode is bounded by the requested count.</td><td>Failed: 64.2x RSS on a 10 MiB 0xc0 message. Serve-side 1024 cap is not mirrored.</td><td>03</td></tr>
+      <tr><td>R05 · Amsterdam Engine methods return -38005 outside the fork window.</td><td>Failed for V5 payload and V4 attributes in the pre-Amsterdam window.</td><td>04</td></tr>
+      <tr><td>R06 · Decode enforces uint32 index and n+1.</td><td>Failed at decode; hash compare still rejects.</td><td>05, 11</td></tr>
+      <tr><td>R07 · Item bound applies to received and built lists, including nonce/balance/code.</td><td>Partial: received bound after full decode, addresses+storage only. Builder does not check.</td><td>09, 10</td></tr>
+      <tr><td>R08 · A release can be reproduced against hive / live newPayload.</td><td>Incomplete: crate tests and geth blocktest recorded. No reth binary, no hive.</td><td>coverage</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="section" id="s06">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>System surface</h2>
+  <h3>BAL execution paths</h3>
+  <table class="grid">
+    <thead><tr><th>Path</th><th>Entry</th><th>Evidence and limitation</th></tr></thead>
+    <tbody>
+      <tr><td>Parallel BAL</td><td>payload_processor/bal/execute.rs execute_block_inner; workers State::with_bal</td><td>Source review. Soundness against a lying builder via rebuilt hash. hive not run.</td></tr>
+      <tr><td>Serial validation</td><td>payload_validator.rs with_bal_builder_if; validate_post_execution</td><td>Size bound and hash compare read. Live newPayload not sent.</td></tr>
+      <tr><td>System calls n+1</td><td>alloy-evm eth/block.rs finish: 7002, 7251, 8282 deposit, 8282 exit, withdrawals</td><td>Empty CacheDB probe BLOCK_OK. EELS/geth reject.</td></tr>
+      <tr><td>eth/71 BAL bodies</td><td>BlockAccessLists::decode</td><td>RSS probe 64.2x. libFuzzer 0 crashes.</td></tr>
+      <tr><td>Engine V5/V4/V6</td><td>validate_payload_timestamp; engine_api.rs new_payload_v5, fork_choice_updated_v4</td><td>If-chain probe. No live RPC.</td></tr>
+    </tbody>
+  </table>
+  <h3>Commit contract per index (alloy-evm 0.39.0)</h3>
+  <table class="grid">
+    <thead><tr><th>Index</th><th>Commits</th><th>Accounts</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>2935 then 4788</td><td>Disjoint</td></tr>
+      <tr><td>1..=n</td><td>One commit per transaction</td><td>Tx touched set</td></tr>
+      <tr><td>n+1</td><td>7002, 7251, 8282 deposit, 8282 exit, then one increment_balances</td><td>Four predeploys plus aggregated withdrawal recipients</td></tr>
+    </tbody>
+  </table>
+  <h3>Engine methods in scope</h3>
+  <table class="grid">
+    <thead><tr><th>Method</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td>engine_newPayloadV5</td><td>Amsterdam payload including blockAccessList bytes</td></tr>
+      <tr><td>engine_forkchoiceUpdatedV4</td><td>Amsterdam attributes including slotNumber</td></tr>
+      <tr><td>engine_getPayloadV6</td><td>Built envelope requires BAL bytes</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="section" id="s07">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Coverage and what remains</h2>
+  <p>Coverage records are not attestations that the intended invariants held. A report can be finalized with failures and limitations; an incomplete work package is not silently marked complete.</p>
+  <table class="grid">
+    <thead><tr><th>Work package</th><th>Work completed</th><th>Remaining / disposition</th></tr></thead>
+    <tbody>
+      <tr><td>Spec matrix</td><td>74+12+8+7+5 rows mapped. 1 MISSING → HACK-RETH-04.</td><td>Complete for the frozen EIP/Engine pins.</td></tr>
+      <tr><td>Line review</td><td>11,344 primary lines; secondary hunks; 0 Needs Attention.</td><td>Snap-sync still out of scope.</td></tr>
+      <tr><td>Empty predeploys</td><td>EELS, EEST fill, geth blocktest, alloy-evm probe, fix precheck control.</td><td>hive / live reth newPayload not run. Besu/nethermind/erigon not run.</td></tr>
+      <tr><td>BalWrites netting</td><td>A-F tests, libFuzzer crash, reachability dump dups=0.</td><td>Sealed BAL through the block executor not run.</td></tr>
+      <tr><td>Wire decode</td><td>RSS 64.2x; libFuzzer 7.48M runs 0 crashes; 203+2 crate tests.</td><td>-</td></tr>
+      <tr><td>Engine timestamp</td><td>If-chain probe V5/V4 Ok in the hole.</td><td>Live RPC not run.</td></tr>
+      <tr><td>reth package tests</td><td>wire-types, payload, consensus, engine-api, evm-ethereum, engine-tree (197+1 retried MDBX flake).</td><td>Wrong crate name reth-ethereum-evm recorded as absent. Full workspace test not run.</td></tr>
+      <tr><td>Static / advisory</td><td>clippy revm-state + alloy-eip7928 clean. cargo-audit 0.22.2: RUSTSEC-2026-0185 quinn-proto (QUIC, not BAL).</td><td>Not a BAL finding.</td></tr>
+    </tbody>
+  </table>
+  <h3>Recorded case totals by evidence series</h3>
+  <table class="grid">
+    <thead><tr><th>Series</th><th>Cases</th><th>Interpretation</th></tr></thead>
+    <tbody>
+      <tr><td>E01 alloy-evm probe</td><td>empty / REVERT / precheck / BAL dump</td><td>BLOCK_OK vs BLOCK_ERR vs PRECHECK_ERR. dups=0.</td></tr>
+      <tr><td>E02 EELS apply_body</td><td>1 fixture</td><td>InvalidBlock at 7002.</td></tr>
+      <tr><td>E03 EEST fill</td><td>8 passed, 16 deselected</td><td>SYSTEM_CONTRACT_EMPTY.</td></tr>
+      <tr><td>E04 geth blocktest</td><td>deposit + exit, zero and nonzero balance</td><td>empty system contract; pass: true.</td></tr>
+      <tr><td>E05 BalWrites tests</td><td>3 tests / sequences A-F</td><td>HEAD fails A,B,F.</td></tr>
+      <tr><td>E06 BalWrites fuzz</td><td>crash at 596; panic-only 2,855,492</td><td>Minimized 7 bytes.</td></tr>
+      <tr><td>E07-E09 wire</td><td>RSS + cargo test + libFuzzer 7.48M</td><td>64.2x; 0 crashes.</td></tr>
+      <tr><td>E10 timestamp</td><td>4 if-chain cases</td><td>V5/V4 hole is Ok.</td></tr>
+    </tbody>
+  </table>
+  <h3>Focused remaining test plan</h3>
+  <table class="grid">
+    <thead><tr><th>Priority / area</th><th>Concrete remaining cases</th><th>Evidence required for closure</th></tr></thead>
+    <tbody>
+      <tr><td>P0 · Empty predeploys on a reth node</td><td>hive consume engine or engine_newPayloadV5 with the EEST deploy_after_fork payload.</td><td>reth INVALID with a system-contract-empty mapped error, matching EELS/geth.</td></tr>
+      <tr><td>P1 · BalWrites as sealed BAL</td><td>Patched executor that double-commits, encode BAL, hash-compare against spec writer.</td><td>Mismatch on A/B/F; match after the writes.rs fix.</td></tr>
+      <tr><td>P1 · Other ELs</td><td>Same empty-predeploy fixture on besu, nethermind, erigon.</td><td>Named verdicts, not assumed.</td></tr>
+      <tr><td>P2 · Live Engine timestamp</td><td>newPayloadV5 at T-1 against a running reth.</td><td>-38005 after the arm is added.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="section" id="s08">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Conditions for a defensible release decision</h2>
+  <p>Amsterdam is not a live mainnet fork at this pin (<code>MAINNET</code> has no Amsterdam timestamp).
+  The gates below are for any network that would run this commit as an EL after Amsterdam activation.
+  No risk acceptance is recorded.</p>
+  <table class="grid">
+    <thead><tr><th>Stage</th><th>Required outcome</th><th>Related items</th></tr></thead>
+    <tbody>
+      <tr><td>1 · Empty system contracts fail closed</td><td>alloy-evm rejects the block when 7002/7251/8282 have no code. EEST deploy_after_fork passes on reth for the right reason.</td><td>HACK-RETH-01</td></tr>
+      <tr><td>2 · Netting matches the spec if a second commit appears</td><td>BalWrites A/B/F match spec. Optional sealed-BAL round trip.</td><td>HACK-RETH-02</td></tr>
+      <tr><td>3 · Wire decode cannot amplify past the request cap</td><td>10 MiB 0xc0 message fails decode. 1024 items succeed.</td><td>HACK-RETH-03</td></tr>
+      <tr><td>4 · Engine method versions match the fork table</td><td>V5/V4 pre-Amsterdam return -38005.</td><td>HACK-RETH-04</td></tr>
+      <tr><td>5 · Verify a nominated binary</td><td>hive or live newPayload on the exact pin and lockfile.</td><td>Coverage R08</td></tr>
+    </tbody>
+  </table>
+  <h3>Retest record fields to complete after fixes</h3>
+  <table class="grid">
+    <thead><tr><th>Required field</th><th>Current status</th></tr></thead>
+    <tbody>
+      <tr><td>Remediation owner</td><td>Not nominated. Findings remain open.</td></tr>
+      <tr><td>Fixed commit and artifact hashes</td><td>Not supplied.</td></tr>
+      <tr><td>Original reproduction now fails safely</td><td>Not tested on a fixed version.</td></tr>
+      <tr><td>Residual risk decision</td><td>No acceptance recorded.</td></tr>
+      <tr><td>Release recommendation</td><td>Do not use this pin as the only EL on a network that might omit system predeploys. On a correctly configured chain the High is not reached.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="section" id="s09">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Codebase maturity</h2>
+  <p>Each dimension is graded on its own, because a single overall score hides where to invest. Not applicable is a real result: it records that the dimension was examined and does not exist in this system.</p>
+  <table class="grid">
+    <thead><tr><th>Dimension</th><th>Assessment</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Consensus validity vs EELS</td><td>Aligned on the traced matrix except empty system contracts. Parallel BAL path fail-closes on hash compare.</td><td><span class="grade">Satisfactory</span></td></tr>
+      <tr><td>System-contract prechecks</td><td>Missing in alloy-evm 0.39.0. Dominant High. alloy-rs/evm#400 covers 8282 only and is unmerged into this pin.</td><td><span class="grade">Weak</span></td></tr>
+      <tr><td>BAL netting primitive</td><td>Wrong on double same-index commit; unreachable at HEAD. Tests A/B/F missing in revm-state.</td><td><span class="grade">Moderate</span></td></tr>
+      <tr><td>P2P decode bounds</td><td>eth/71 decoder has no item cap. Serve-side 1024 exists. Measured 64.2x, not OOM.</td><td><span class="grade">Moderate</span></td></tr>
+      <tr><td>Engine API fork table</td><td>Pattern matches prior forks and misses the newest -38005 arms.</td><td><span class="grade">Moderate</span></td></tr>
+      <tr><td>Decode-time structural rules</td><td>Deferred to hash compare. Correct verdict, extra execution.</td><td><span class="grade">Moderate</span></td></tr>
+      <tr><td>Supply chain (BAL crates)</td><td>Pins and checksums verified. cargo-audit hit is quinn-proto, not BAL.</td><td><span class="grade">Satisfactory</span></td></tr>
+      <tr><td>Authentication / keys</td><td>No operator API or key custody in this surface. Engine JWT assumed.</td><td><span class="grade">Not applicable</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="section" id="s10">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Summary of findings</h2>
+  <p>All 11 recorded findings, in severity then priority order. Titles link to the full write-up.</p>
+  <table class="grid">
+    <thead><tr><th>ID</th><th>Finding</th><th>Category</th><th>Severity</th><th>Difficulty</th><th>Pri</th><th>Status</th></tr></thead>
+    <tbody><tr><td>HACK-RETH-01</td><td>System calls accept a block when a 7002, 7251 or 8282 predeploy has no code</td><td>Consensus</td><td class='sev-h'>HIGH</td><td>High</td><td>P0</td><td>Open</td></tr>
+<tr><td>HACK-RETH-02</td><td>BalWrites nets a second same-index commit against the wrong baseline</td><td>State &amp; Correctness</td><td class='sev-m'>MEDIUM</td><td>High</td><td>P1</td><td>Open</td></tr>
+<tr><td>HACK-RETH-03</td><td>BlockAccessLists wire decoder allocates per item with no count bound</td><td>Availability</td><td class='sev-l'>LOW</td><td>Low</td><td>P1</td><td>Open</td></tr>
+<tr><td>HACK-RETH-04</td><td>newPayloadV5 and forkchoiceUpdatedV4 accept pre-Amsterdam timestamps</td><td>Input Validation</td><td class='sev-l'>LOW</td><td>Medium</td><td>P2</td><td>Open</td></tr>
+<tr><td>HACK-RETH-05</td><td>BlockAccessIndex is u64 while the spec type is uint32</td><td>Encoding</td><td class='sev-i'>INFORMATIONAL</td><td>Low</td><td>P2</td><td>Open</td></tr>
+<tr><td>HACK-RETH-06</td><td>Withdrawal increment comment says zero withdrawals are skipped</td><td>Documentation</td><td class='sev-i'>INFORMATIONAL</td><td>Low</td><td>P2</td><td>Open</td></tr>
+<tr><td>HACK-RETH-07</td><td>ExecutionPayloadV4 from_block_unchecked fills blockAccessList with the hash</td><td>Encoding</td><td class='sev-i'>INFORMATIONAL</td><td>Low</td><td>P2</td><td>Open</td></tr>
+<tr><td>HACK-RETH-08</td><td>BAL-derived state root skips accounts that do not change the state root</td><td>State &amp; Correctness</td><td class='sev-i'>INFORMATIONAL</td><td>Medium</td><td>P2</td><td>Open</td></tr>
+<tr><td>HACK-RETH-09</td><td>Received BAL is decoded before the item bound; nonce lists are unbounded</td><td>Input Validation</td><td class='sev-i'>INFORMATIONAL</td><td>Low</td><td>P2</td><td>Open</td></tr>
+<tr><td>HACK-RETH-10</td><td>Block builder does not check the BAL item bound on the block it built</td><td>Configuration</td><td class='sev-i'>INFORMATIONAL</td><td>Low</td><td>P2</td><td>Open</td></tr>
+<tr><td>HACK-RETH-11</td><td>Structural BAL rules are enforced only through the rebuilt hash</td><td>State &amp; Correctness</td><td class='sev-i'>INFORMATIONAL</td><td>Low</td><td>P2</td><td>Open</td></tr></tbody>
+  </table>
+</section>
+
+<section class="section" id="s11">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Detailed findings</h2>
+  
+<article class="finding" id="HACK-RETH-01">
+  <div class="finding-lead">paradigmxyz / reth · HACK-RETH-01</div>
+  <div class="f-card">
+    <h3><span class="fn">1.</span> System calls accept a block when a 7002, 7251 or 8282 predeploy has no code</h3>
+    <div class="f-grid">
+      <div class="f-cell"><div class="meta-k">Severity</div><div class="sev-h">High</div></div>
+      <div class="f-cell"><div class="meta-k">Difficulty to reach</div>High</div>
+      <div class="f-cell"><div class="meta-k">Category</div>Consensus</div>
+      <div class="f-cell"><div class="meta-k">Finding ID</div>HACK-RETH-01</div>
+      <div class="f-cell"><div class="meta-k">Remediation priority</div>P0</div>
+      <div class="f-cell"><div class="meta-k">Status</div><span class="sev-c">Open</span></div>
+      <div class="f-cell wide"><div class="meta-k">Affected</div><pre class="code" style="border:0;background:transparent;padding:0;margin:0">alloy-evm 0.39.0 src/block/system_calls/eip8282.rs:47-83
+alloy-evm 0.39.0 src/block/system_calls/eip7002.rs:30-58
+alloy-evm 0.39.0 src/block/system_calls/eip7251.rs:34-66
+revm crates/handler/src/frame.rs:231-234</pre></div>
+    </div>
+  </div>
+  <div class="kicker">Why this severity</div>
+  <p>Rated high in this report. Recorded consequence: on a chain that activates Amsterdam (or Prague, for 7002/7251) without code at a system predeploy, alloy-evm 0.39.0 as pinned by reth 1136e114 accepts a self-consistent block that EELS and geth reject. Confidence: reproduced on EELS apply_body, EEST deploy_after_fork, geth evm blocktest 1.17.6 a5b90d2a, and EthBlockExecutor over empty CacheDB. The rating is conditional on empty predeploys at activation, which the prerequisites state.</p>
+  <p><strong>Reachability.</strong> The recorded prerequisites require a genesis or activation state that omits the system contracts. They do not require a privileged caller on a correctly configured chain.</p>
+  <div class="split">
+    <div><div class="kicker">Prerequisites</div><p>Amsterdam (or Prague for 7002/7251) is active and at least one of WITHDRAWAL_REQUEST_PREDEPLOY_ADDRESS, CONSOLIDATION_REQUEST_PREDEPLOY_ADDRESS, BUILDER_DEPOSIT_CONTRACT_ADDRESS, or BUILDER_EXIT_CONTRACT_ADDRESS has no code. Mainnet and any chain that deployed those contracts before the fork do not meet this.</p></div>
+    <div><div class="kicker">Impact</div><p>reth validators accept blocks EELS and geth reject. A reth builder on that network produces those blocks. Other clients refuse to build, so the network splits by client at the fork block. No live mainnet theft path was demonstrated.</p></div>
+  </div>
+  <div class="kicker">What is wrong</div>
+  <p>transact_builder_deposit_requests_contract_call calls transact_system_call with no prior code check. revm maps empty bytecode to InstructionResult::Stop then Success. post_commit maps Success to an empty request list and the block continues. EELS process_checked_system_transaction raises InvalidBlock when the target has no code. geth evm blocktest on the same EEST fixtures reports empty system contract and pass: true.</p>
+  <div class="kicker">Exploit scenario</div>
+  <p>An operator launches an Amsterdam (or Prague) network without deploying 7002, 7251, or 8282. Every post-execution system call in alloy-evm 0.39.0 hits an empty account. reth finishes the block as valid. EELS apply_body on an empty MPT fails at 7002 with System contract address ... does not contain code. geth blocktest on deploy_after_fork reports BAD BLOCK empty system contract at the 8282 deposit and exit addresses. A mixed-client network forks at the activation block.</p>
+  <div class="kicker">Observation confidence and limits</div>
+  <p>Evidence class: Reproduced on EELS, EEST fill, geth blocktest, and alloy-evm EthBlockExecutor. Reachability-dependent.</p>
+  <div class="kicker">How to reproduce</div>
+  <ol class="steps"><li><span class="num">1</span><span>Run vectors/eels_empty_predeploy.py against execution-specs forks/amsterdam d4c28bfe7. Expect BLOCK_ERR at 7002.</span></li><li><span class="num">2</span><span>Fill EEST tests/amsterdam/eip8282_builder_execution_requests/test_contract_deployment.py -k deploy_after_fork (8 passed). Fixtures carry expectException SYSTEM_CONTRACT_EMPTY.</span></li><li><span class="num">3</span><span>On geth evm 1.17.6-unstable a5b90d2a, run evm blocktest on those fixtures. Expect empty system contract at 0x0000bFF4...8282 and 0x000064D6...8282, JSON pass: true.</span></li><li><span class="num">4</span><span>Run vectors/c01_empty_predeploy_probe.rs on alloy-evm 0.39.0. Empty CacheDB: SYSTEM_OK then BLOCK_OK. REVERT at 7002: BLOCK_ERR. Fix precheck: PRECHECK_ERR.</span></li></ol>
+  <pre class="code">50:60:alloy-evm-0.39.0/src/block/system_calls/eip8282.rs
+    match evm.transact_system_call(
+        SYSTEM_ADDRESS,
+        BUILDER_DEPOSIT_REQUEST_PREDEPLOY_ADDRESS,
+        Bytes::new(),
+    ) {
+        Ok(res) =&gt; Ok(res),
+        Err(e) =&gt; Err(BlockValidationError::BuilderDepositRequestsContractCall {
+            message: format!(&quot;execution failed: {e}&quot;),
+        }
+        .into()),
+    }</pre>
+  <p class="cap">No code check before the system call. The 7002 and 7251 helpers are the same shape.</p>
+  <div class="kicker">Short-term remediation</div>
+  <p>Before each of the four post-execution calls in alloy-evm finish, read the target account and return a dedicated error when code_hash is KECCAK_EMPTY or the account is absent. Extend alloy-rs/evm#400 ensure_contract_deployed from the two 8282 addresses to eip7002.rs and eip7251.rs. Pin the fixed alloy-evm in reth.</p>
+  <div class="kicker">Long-term remediation</div>
+  <p>Treat empty system-contract code as a block-validity property of EthBlockExecutor::finish, asserted in tests against EEST deploy_after_fork, rather than a later mapper string. The EEST client_clis/clis/reth.py mapper already expects system contract .* has no code.</p>
+  <div class="kicker">Expected-safe retest</div>
+  <p>Empty-predeploy fixtures must fail closed on reth with the same verdict as EELS InvalidBlock and geth empty system contract. A chain with the four predeploys deployed must still produce VALID blocks. Control: REVERT at 7002 must remain BLOCK_ERR.</p>
+  <p class="ev">Evidence: E01 alloy-evm empty-predeploy probe · E02 EELS apply_body · E03 EEST deploy_after_fork fill · E04 geth evm blocktest a5b90d2a</p>
+</article>
+
+
+<article class="finding" id="HACK-RETH-02">
+  <div class="finding-lead">paradigmxyz / reth · HACK-RETH-02</div>
+  <div class="f-card">
+    <h3><span class="fn">2.</span> BalWrites nets a second same-index commit against the wrong baseline</h3>
+    <div class="f-grid">
+      <div class="f-cell"><div class="meta-k">Severity</div><div class="sev-m">Medium</div></div>
+      <div class="f-cell"><div class="meta-k">Difficulty to reach</div>High</div>
+      <div class="f-cell"><div class="meta-k">Category</div>State &amp; Correctness</div>
+      <div class="f-cell"><div class="meta-k">Finding ID</div>HACK-RETH-02</div>
+      <div class="f-cell"><div class="meta-k">Remediation priority</div>P1</div>
+      <div class="f-cell"><div class="meta-k">Status</div><span class="sev-c">Open</span></div>
+      <div class="f-cell wide"><div class="meta-k">Affected</div><pre class="code" style="border:0;background:transparent;padding:0;margin:0">revm crates/state/src/bal/writes.rs:116-126
+revm crates/state/src/bal/account.rs:251-268, 361-369
+alloy-evm 0.39.0 src/eth/block.rs:170-186, 283-345</pre></div>
+    </div>
+  </div>
+  <div class="kicker">Why this severity</div>
+  <p>Rated medium in this report. Recorded consequence: if two EvmState commits land on the same field at one BlockAccessIndex with no earlier-index write, the rebuilt BAL omits or adds an entry relative to EIP-7928, which would split from EELS. Confidence: unit tests A/B/F fail on HEAD, spec writer passes, libFuzzer crash at 596 execs. Unreachable at HEAD: alloy-evm 0.39.0 commits each account once per index.</p>
+  <p><strong>Reachability.</strong> The recorded prerequisites require a second commit at the same index without bump_bal_index. Nothing in the current block executor does that.</p>
+  <div class="split">
+    <div><div class="kicker">Prerequisites</div><p>A consumer of revm-state commits the same account or slot twice at one index. alloy-evm 0.39.0 does not: index 0 is 2935 then 4788 on disjoint accounts; tx indices are one commit per tx; index n+1 is four distinct predeploys then one aggregated increment_balances. A reth-shaped dump reports same-index-field-dups=0.</p></div>
+    <div><div class="kicker">Impact</div><p>If reached, reth would reject blocks EELS accepts or build blocks EELS rejects. Not reachable with the current alloy-evm ordering. Case F (two withdrawals to one address) is merged upstream, so it cannot occur today.</p></div>
+  </div>
+  <div class="kicker">What is wrong</div>
+  <p>update_with_key, when last.0 == index and len() == 1, takes original_subvalue from the commit being applied. On a second same-index commit that original is the first commit&#x27;s post value, not the value before the index. Sequence A (10-&gt;20 then 20-&gt;20) yields [] instead of [(i,20)]. Sequence B (10-&gt;20 then 20-&gt;10) yields [(i,10)] instead of [].</p>
+  <div class="kicker">Exploit scenario</div>
+  <p>A later executor change that commits twice at one index without bumping, for example withdrawals before system calls when a withdrawal targets a predeploy, or per-item withdrawal commits, would feed BalWrites the broken arm. libFuzzer minimized input [66, 10, 66, 10, 10, 2, 66] is index 10, 66-&gt;10 then 2-&gt;66: HEAD [(10, 66)], spec [].</p>
+  <div class="kicker">Observation confidence and limits</div>
+  <p>Evidence class: Reproduced on the primitive. Unreachable on the current executor. libFuzzer HEAD-vs-spec crash.</p>
+  <div class="kicker">How to reproduce</div>
+  <ol class="steps"><li><span class="num">1</span><span>cargo test in vectors/bal_netting_fix. spec_writer_matches_eip_7928 passes A-F. head_writer_fails_a_b_f fails only A, B, F. head_writer_matches_when_earlier_index_exists passes C, D, E.</span></li><li><span class="num">2</span><span>Run libFuzzer vectors/fuzz_bal_writes bal_writes against revm 4535a578. Crash at 596 execs. Minimized 7 bytes as above.</span></li><li><span class="num">3</span><span>Dump a rebuilt BAL from c01_empty_predeploy_probe after reth bump-after-pre-exec then finish. same-index-field-dups=0 on an empty Amsterdam block and on a 1 gwei withdrawal to the 8282 deposit predeploy.</span></li></ol>
+  <pre class="code">115:131:revm/crates/state/src/bal/writes.rs
+        let (previous, last) = match self.writes.as_mut_slice() {
+            [.., previous, last] =&gt; (f(&amp;previous.1), last),
+            [last] =&gt; (original_subvalue, last),
+            [] =&gt; {
+                if original_subvalue != f(&amp;value) {
+                    self.writes.push((index, value));
+                }
+                return;
+            }
+        };
+        if previous == f(&amp;value) {
+            self.writes.pop();
+            return;
+        }</pre>
+  <p class="cap">The [last] arm uses the current commit original. That is the first commit post-value on a second same-index write.</p>
+  <div class="kicker">Short-term remediation</div>
+  <p>When last.0 == index and len() == 1, the baseline must be the value before the index. Record (index, original) for the first write, or merge all EvmStates for one index in BalState::commit before update. Add tests A, B, F with spec-expected results.</p>
+  <div class="kicker">Long-term remediation</div>
+  <p>Document the one-commit-per-index-per-key precondition on BalWrites::update and debug_assert in BalState::commit_one that an account is not committed twice at the current index, so a future executor reorder fails closed in tests rather than silently netting.</p>
+  <div class="kicker">Expected-safe retest</div>
+  <p>HEAD writer must match spec on A-F. libFuzzer HEAD-vs-spec must stop crashing. A reth-shaped empty block and a withdrawal-to-predeploy block must still report same-index-field-dups=0. A sealed-BAL round trip through the block executor remains unrun in this R1.</p>
+  <p class="ev">Evidence: E05 BalWrites unit tests · E06 libFuzzer HEAD-vs-spec · E01 reachability dump same-index-field-dups=0</p>
+</article>
+
+
+<article class="finding" id="HACK-RETH-03">
+  <div class="finding-lead">paradigmxyz / reth · HACK-RETH-03</div>
+  <div class="f-card">
+    <h3><span class="fn">3.</span> BlockAccessLists wire decoder allocates per item with no count bound</h3>
+    <div class="f-grid">
+      <div class="f-cell"><div class="meta-k">Severity</div><div class="sev-l">Low</div></div>
+      <div class="f-cell"><div class="meta-k">Difficulty to reach</div>Low</div>
+      <div class="f-cell"><div class="meta-k">Category</div>Availability</div>
+      <div class="f-cell"><div class="meta-k">Finding ID</div>HACK-RETH-03</div>
+      <div class="f-cell"><div class="meta-k">Remediation priority</div>P1</div>
+      <div class="f-cell"><div class="meta-k">Status</div><span class="sev-c">Open</span></div>
+      <div class="f-cell wide"><div class="meta-k">Affected</div><pre class="code" style="border:0;background:transparent;padding:0;margin:0">reth crates/net/eth-wire-types/src/block_access_lists.rs:54-85
+reth crates/net/eth-wire-types/src/message.rs:30
+reth crates/net/network/src/eth_requests.rs:62-65</pre></div>
+    </div>
+  </div>
+  <div class="kicker">Why this severity</div>
+  <p>Rated low in this report. Recorded consequence: a 10 MiB message of one-byte 0xc0 items decodes to 10,485,760 Option&lt;Bytes&gt; entries and 657 MB RSS, 64.2x, in 0.33 s. Confidence: measured on reth-eth-wire-types at 1136e114. The liveness row (node stall, OOM) was not reached on the test machine. One in-flight request per peer bounds concurrency.</p>
+  <p><strong>Reachability.</strong> The recorded prerequisites do not require privilege. The node must have sent GetBlockAccessLists to the peer.</p>
+  <div class="split">
+    <div><div class="kicker">Prerequisites</div><p>A peer the node asked for BlockAccessLists answers with up to MAX_MESSAGE_SIZE (10 MiB) of tiny RLP items. Serving already caps at 1024; the receive side truncates after decode.</p></div>
+    <div><div class="kicker">Impact</div><p>Per malicious peer, per request the node sent: a 657 MB transient allocation and 0.33 s of decode work on a 32-core WSL2 machine. BlockBodies with minimal items measures 24.2x (242 MB). No stall was observed.</p></div>
+  </div>
+  <div class="kicker">What is wrong</div>
+  <p>BlockAccessLists::decode walks the outer list with no item cap and copies each item into Vec&lt;Option&lt;Bytes&gt;&gt;. item_length is checked against the remaining buffer, so there is no over-read. The only bound is the RLPx 10 MiB frame. full_block.rs truncates after the decode has completed. PR #26841 was closed unmerged.</p>
+  <div class="kicker">Exploit scenario</div>
+  <p>A peer answering GetBlockAccessLists sends 10,485,760 one-byte 0xc0 list items filling the 10 MiB frame. reth allocates one Option&lt;Bytes&gt; per item before the caller discards extras. Peak RSS 669096 KiB versus 12160 KiB before decode.</p>
+  <div class="kicker">Observation confidence and limits</div>
+  <p>Evidence class: Measured on the pinned crate. libFuzzer BlockAccessLists::decode 7,483,083 runs, 0 crashes (no panic; this is an amplification, not a crash).</p>
+  <div class="kicker">How to reproduce</div>
+  <ol class="steps"><li><span class="num">1</span><span>Run vectors/bal_wire_probe.rs against reth-eth-wire-types at 1136e114. Expect input_bytes=10485764 items=10485760 decode_ms=333 hwm_after_kb=669096 amplification=64.2x.</span></li><li><span class="num">2</span><span>Same harness on BlockBodies: 24.2x, 242 MB, 0.11 s.</span></li><li><span class="num">3</span><span>cargo test -p reth-eth-wire-types at 1136e114: 203 + 2 passed (Vultr vhp-8c-16gb-amd).</span></li></ol>
+  <pre class="code">66:85:reth/crates/net/eth-wire-types/src/block_access_lists.rs
+        let mut bals = Vec::new();
+        while !payload.is_empty() {
+            let item_start = payload;
+            let item_header = Header::decode(&amp;mut payload)?;
+            let header_length = item_start.len() - payload.len();
+            let item_length = header_length + item_header.payload_length;
+            if item_length &gt; item_start.len() {
+                return Err(alloy_rlp::Error::InputTooShort)
+            }
+            if item_header.list {
+                bals.push(Some(Bytes::copy_from_slice(&amp;item_start[..item_length])));
+            } else if item_start[..item_length] == [EMPTY_STRING_CODE] {
+                bals.push(None);
+            }</pre>
+  <p class="cap">No capacity hint and no cap. The loop runs until the 10 MiB payload is empty.</p>
+  <div class="kicker">Short-term remediation</div>
+  <p>Cap decode at MAX_BLOCK_ACCESS_LISTS_SERVE (1024) and return ListLengthMismatch when exceeded. Better: pass the expected count from the request manager. Test that a 10 MiB 0xc0 message fails and that 1024 items succeed.</p>
+  <div class="kicker">Long-term remediation</div>
+  <p>Apply the same receive-side cap to BlockBodies (24.2x on this harness) and Receipts. Those messages are outside EIP-7928 scope and are not extra findings here.</p>
+  <div class="kicker">Expected-safe retest</div>
+  <p>A 10 MiB 0xc0 BlockAccessLists message must fail to decode. A valid 1024-item response must still decode. RSS during decode must stay in line with the requested count, not the frame size.</p>
+  <p class="ev">Evidence: E07 wire decode RSS probe · E08 reth-eth-wire-types cargo test · E09 libFuzzer BlockAccessLists::decode</p>
+</article>
+
+
+<article class="finding" id="HACK-RETH-04">
+  <div class="finding-lead">paradigmxyz / reth · HACK-RETH-04</div>
+  <div class="f-card">
+    <h3><span class="fn">4.</span> newPayloadV5 and forkchoiceUpdatedV4 accept pre-Amsterdam timestamps</h3>
+    <div class="f-grid">
+      <div class="f-cell"><div class="meta-k">Severity</div><div class="sev-l">Low</div></div>
+      <div class="f-cell"><div class="meta-k">Difficulty to reach</div>Medium</div>
+      <div class="f-cell"><div class="meta-k">Category</div>Input Validation</div>
+      <div class="f-cell"><div class="meta-k">Finding ID</div>HACK-RETH-04</div>
+      <div class="f-cell"><div class="meta-k">Remediation priority</div>P2</div>
+      <div class="f-cell"><div class="meta-k">Status</div><span class="sev-c">Open</span></div>
+      <div class="f-cell wide"><div class="meta-k">Affected</div><pre class="code" style="border:0;background:transparent;padding:0;margin:0">reth crates/payload/primitives/src/lib.rs:74-237, 552-596
+reth crates/rpc/rpc-engine-api/src/engine_api.rs:270-283, 432, 1079</pre></div>
+    </div>
+  </div>
+  <div class="kicker">Why this severity</div>
+  <p>Rated low in this report. Recorded consequence: validate_payload_timestamp returns Ok for (V5, Payload) and (V4, PayloadAttributes) in the pre-Amsterdam window. The spec requires -38005 Unsupported fork. Confidence: vectors/l02_timestamp_probe.rs. No consensus effect on a correctly versioned CL. Reachability needs the CL to send an Amsterdam method for a pre-Amsterdam timestamp.</p>
+  <p><strong>Reachability.</strong> The recorded prerequisites require a consensus client on the wrong Engine method version. The spec forbids that pairing.</p>
+  <div class="split">
+    <div><div class="kicker">Prerequisites</div><p>A CL calls engine_newPayloadV5 or engine_forkchoiceUpdatedV4 with a timestamp before Amsterdam. Presence checks may still return -32602 when the new fields are populated.</p></div>
+    <div><div class="kicker">Impact</div><p>Wrong Engine API error contract. A misconfigured CL gets VALID/INVALID/SYNCING or a built payload instead of -38005. The block is still validated as a pre-Amsterdam block. No consensus split between two correct CLs.</p></div>
+  </div>
+  <div class="kicker">What is wrong</div>
+  <p>The if-chain rejects (V5, Payload) only when !is_osaka and (V4, PayloadAttributes) only when !is_prague. For timestamps in [osaka, amsterdam) (payload) or [prague, amsterdam) (attributes) the function returns Ok(()). validate_amsterdam_staggered_version_restrictions never exercises that window.</p>
+  <div class="kicker">Exploit scenario</div>
+  <p>A CL switches to V5/V4 early. newPayloadV5 with a null blockAccessList for an Osaka-era timestamp is processed as a normal pre-Amsterdam payload. forkchoiceUpdatedV4 without slotNumber builds a pre-Amsterdam payload. With the new fields present the node returns -32602 instead of -38005.</p>
+  <div class="kicker">Observation confidence and limits</div>
+  <p>Evidence class: Executed if-chain probe on the pinned function body. Live engine_newPayloadV5 over RPC was not run (no reth binary, no hive).</p>
+  <div class="kicker">How to reproduce</div>
+  <ol class="steps"><li><span class="num">1</span><span>Run vectors/l02_timestamp_probe.rs. Osaka at t=0, Amsterdam at t=1000. V5 Payload t=999 -&gt; Ok. V4 PayloadAttributes t=999 -&gt; Ok.</span></li><li><span class="num">2</span><span>Controls: V5 Payload t=0 with Osaka at 10000 -&gt; UnsupportedFork. V6 Payload t=999 -&gt; UnsupportedFork.</span></li><li><span class="num">3</span><span>JSON-RPC request shapes for the same cases are in vectors/newpayload_v5_pre_amsterdam.md. Those shapes were not sent to a live reth RPC in this R1.</span></li></ol>
+  <pre class="code">74:78:reth/crates/payload/primitives/src/lib.rs
+pub fn validate_payload_timestamp(
+    chain_spec: impl EthereumHardforks,
+    version: EngineApiMessageVersion,
+    timestamp: u64,
+    kind: MessageValidationKind,
+) -&gt; Result&lt;(), EngineObjectValidationError&gt; {</pre>
+  <p class="cap">No arm matches (V5, Payload) &amp;&amp; !is_amsterdam or (V4, PayloadAttributes) &amp;&amp; !is_amsterdam. The is_v6 &amp;&amp; !is_amsterdam arm exists.</p>
+  <div class="kicker">Short-term remediation</div>
+  <p>Add an arm next to is_v6 &amp;&amp; !is_amsterdam that returns UnsupportedFork for (V5, Payload) and (V4, PayloadAttributes) when !is_amsterdam. Optionally run timestamp validation before presence checks so the with-field cases are -38005 rather than -32602.</p>
+  <div class="kicker">Long-term remediation</div>
+  <p>Unit-test the pre-Amsterdam V5/V4-attrs window. validate_bogota_fork_timeframe currently uses amsterdam_activated() at timestamp 0, so that window is never exercised.</p>
+  <div class="kicker">Expected-safe retest</div>
+  <p>Chain spec with amsterdam at T: validate_payload_timestamp(V5, T-1, Payload) and (V4, T-1, PayloadAttributes) both UnsupportedFork; (V5, T, Payload) Ok. A live engine_newPayloadV5 still needs a reth binary.</p>
+  <p class="ev">Evidence: E10 timestamp if-chain probe · Engine API amsterdam.md:122,227</p>
+</article>
+
+
+<article class="finding" id="HACK-RETH-05">
+  <div class="finding-lead">paradigmxyz / reth · HACK-RETH-05</div>
+  <div class="f-card">
+    <h3><span class="fn">5.</span> BlockAccessIndex is u64 while the spec type is uint32</h3>
+    <div class="f-grid">
+      <div class="f-cell"><div class="meta-k">Severity</div><div class="sev-i">Informational</div></div>
+      <div class="f-cell"><div class="meta-k">Difficulty to reach</div>Low</div>
+      <div class="f-cell"><div class="meta-k">Category</div>Encoding</div>
+      <div class="f-cell"><div class="meta-k">Finding ID</div>HACK-RETH-05</div>
+      <div class="f-cell"><div class="meta-k">Remediation priority</div>P2</div>
+      <div class="f-cell"><div class="meta-k">Status</div><span class="sev-c">Open</span></div>
+      <div class="f-cell wide"><div class="meta-k">Affected</div><pre class="code" style="border:0;background:transparent;padding:0;margin:0">alloy-eip7928 0.4.10 src/block_access_index.rs:19-23</pre></div>
+    </div>
+  </div>
+  <div class="kicker">Why this severity</div>
+  <p>Rated informational. A received index of 2^32 or u64::MAX decodes and is rejected only by the rebuilt-hash compare after execution. No consensus miss: the hash compare still fails the block.</p>
+  <p><strong>Reachability.</strong> Any builder can supply an oversized index. Cost is one execution.</p>
+  <div class="split">
+    <div><div class="kicker">Prerequisites</div><p>A payload whose BAL encodes a BlockAccessIndex wider than uint32.</p></div>
+    <div><div class="kicker">Impact</div><p>Workers may install an oracle entry at an unrepresentable index. The rebuilt list is canonical and the header hash compare rejects the block. No accepted invalid block was observed.</p></div>
+  </div>
+  <div class="kicker">What is wrong</div>
+  <p>BlockAccessIndex(pub u64) with RlpDecodableWrapper. Spec type is uint32 and index &lt;= n+1. Neither bound is checked at decode. info_decode_probe.rs: 2^32 and u64::MAX RLP-decode to themselves.</p>
+  <div class="kicker">Exploit scenario</div>
+  <p>A builder includes an index of 2^32. Decode succeeds. Parallel workers can read that entry if their index is higher. Canonical rebuild never emits uint32-illegal indices, so the hash compare fails.</p>
+  <div class="kicker">Observation confidence and limits</div>
+  <p>Evidence class: Decode probe on alloy-eip7928 0.4.10.</p>
+  <div class="kicker">How to reproduce</div>
+  <ol class="steps"><li><span class="num">1</span><span>Run vectors/info_decode_probe.rs. 2^32 and u64::MAX decode to themselves. No uint32 cut.</span></li></ol>
+  <pre class="code">18:23:alloy-eip7928-0.4.10/src/block_access_index.rs
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = &quot;rlp&quot;, derive(alloy_rlp::RlpEncodableWrapper, alloy_rlp::RlpDecodableWrapper))]
+#[repr(transparent)]
+pub struct BlockAccessIndex(pub u64);</pre>
+  <p class="cap">RLP representation is the wrapped u64. No uint32 or n+1 check.</p>
+  <div class="kicker">Short-term remediation</div>
+  <p>Reject indices above u32::MAX at decode, and reject index &gt; n+1 once n is known, before workers install the oracle.</p>
+  <div class="kicker">Long-term remediation</div>
+  <p>Keep the rebuilt-hash compare. Add the type-width check so execution is not spent on lists that cannot be canonical.</p>
+  <div class="kicker">Expected-safe retest</div>
+  <p>RLP of 2^32 and u64::MAX must fail decode. A valid uint32 index at n+1 must still succeed.</p>
+  <p class="ev">Evidence: E11 info_decode_probe · checksum 1cb19c9d53b507960f649e5689f7098e556696023fe1b57b67f2181ed54bc5b7</p>
+</article>
+
+
+<article class="finding" id="HACK-RETH-06">
+  <div class="finding-lead">paradigmxyz / reth · HACK-RETH-06</div>
+  <div class="f-card">
+    <h3><span class="fn">6.</span> Withdrawal increment comment says zero withdrawals are skipped</h3>
+    <div class="f-grid">
+      <div class="f-cell"><div class="meta-k">Severity</div><div class="sev-i">Informational</div></div>
+      <div class="f-cell"><div class="meta-k">Difficulty to reach</div>Low</div>
+      <div class="f-cell"><div class="meta-k">Category</div>Documentation</div>
+      <div class="f-cell"><div class="meta-k">Finding ID</div>HACK-RETH-06</div>
+      <div class="f-cell"><div class="meta-k">Remediation priority</div>P2</div>
+      <div class="f-cell"><div class="meta-k">Status</div><span class="sev-c">Open</span></div>
+      <div class="f-cell wide"><div class="meta-k">Affected</div><pre class="code" style="border:0;background:transparent;padding:0;margin:0">alloy-evm 0.39.0 src/block/state_changes.rs:74-97</pre></div>
+    </div>
+  </div>
+  <div class="kicker">Why this severity</div>
+  <p>Rated informational. The comment is stale. The loop records zero-valued withdrawals, which is what EIP-7928 7928-16 and EEST bal_zero_withdrawal require.</p>
+  <p><strong>Reachability.</strong> Documentation only. Consensus reads the loop, not the comment.</p>
+  <div class="split">
+    <div><div class="kicker">Prerequisites</div><p>A reader of the comment at state_changes.rs:74-80.</p></div>
+    <div><div class="kicker">Impact</div><p>A later edit that &#x27;fixes&#x27; the loop to match the comment would omit zero-withdrawal recipients from the BAL and split from EELS. The current code is correct.</p></div>
+  </div>
+  <div class="kicker">What is wrong</div>
+  <p>Doc at :74-80 says zero-valued withdrawals are filtered out. Loop at :90-95 inserts increment 0. Empty-block dump with a zero withdrawal: recipient 0x11..11 present with empty lists.</p>
+  <div class="kicker">Exploit scenario</div>
+  <p>No exploit. The defect is a comment that contradicts the loop that consensus uses.</p>
+  <div class="kicker">Observation confidence and limits</div>
+  <p>Evidence class: Source plus rebuilt-BAL dump.</p>
+  <div class="kicker">How to reproduce</div>
+  <ol class="steps"><li><span class="num">1</span><span>c01_empty_predeploy_probe.rs zero-withdrawal case. Recipient 0x11..11 present, empty lists.</span></li></ol>
+  <pre class="code">74:95:alloy-evm-0.39.0/src/block/state_changes.rs
+// comment claims zero withdrawals are skipped
+// loop inserts increment 0 for them</pre>
+  <p class="cap">See state_changes.rs:74-97 on alloy-evm 0.39.0. The dump is in the C-01 probe H-01 section.</p>
+  <div class="kicker">Short-term remediation</div>
+  <p>Change the comment to state that zero-amount withdrawals still produce a BAL presence entry.</p>
+  <div class="kicker">Long-term remediation</div>
+  <p>Add a unit test named after bal_zero_withdrawal so a later filter cannot land without failing CI.</p>
+  <div class="kicker">Expected-safe retest</div>
+  <p>Zero-amount withdrawal recipient remains in the rebuilt BAL. Comment matches the loop.</p>
+  <p class="ev">Evidence: E01 zero-withdrawal dump</p>
+</article>
+
+
+<article class="finding" id="HACK-RETH-07">
+  <div class="finding-lead">paradigmxyz / reth · HACK-RETH-07</div>
+  <div class="f-card">
+    <h3><span class="fn">7.</span> ExecutionPayloadV4 from_block_unchecked fills blockAccessList with the hash</h3>
+    <div class="f-grid">
+      <div class="f-cell"><div class="meta-k">Severity</div><div class="sev-i">Informational</div></div>
+      <div class="f-cell"><div class="meta-k">Difficulty to reach</div>Low</div>
+      <div class="f-cell"><div class="meta-k">Category</div>Encoding</div>
+      <div class="f-cell"><div class="meta-k">Finding ID</div>HACK-RETH-07</div>
+      <div class="f-cell"><div class="meta-k">Remediation priority</div>P2</div>
+      <div class="f-cell"><div class="meta-k">Status</div><span class="sev-c">Open</span></div>
+      <div class="f-cell wide"><div class="meta-k">Affected</div><pre class="code" style="border:0;background:transparent;padding:0;margin:0">alloy crates/rpc-types-engine/src/payload.rs:1735-1750, 2403-2405</pre></div>
+    </div>
+  </div>
+  <div class="kicker">Why this severity</div>
+  <p>Rated informational. The helper writes 32 hash bytes into a field that must hold RLP BAL bytes. reth getPayloadV6 does not call this helper; it uses from_block_unchecked_with_bal.</p>
+  <p><strong>Reachability.</strong> No Amsterdam production caller at HEAD.</p>
+  <div class="split">
+    <div><div class="kicker">Prerequisites</div><p>A caller uses ExecutionPayloadV4::from_block_unchecked without the _with_bal variant.</p></div>
+    <div><div class="kicker">Impact</div><p>The resulting payload is not a decodable BAL. Current reth envelope construction does not use this path.</p></div>
+  </div>
+  <div class="kicker">What is wrong</div>
+  <p>from_block_unchecked has no BAL parameter. It sets blockAccessList to header.block_access_list_hash bytes (or the empty-list hash). Grep at HEAD: production try_into_v6 uses from_block_unchecked_with_bal.</p>
+  <div class="kicker">Exploit scenario</div>
+  <p>A future caller of the unchecked helper would advertise a 32-byte hash as BAL bytes. Decode would fail. Not reached in reth 1136e114 getPayloadV6.</p>
+  <div class="kicker">Observation confidence and limits</div>
+  <p>Evidence class: Source grep at alloy 2.4.2 / reth 1136e114.</p>
+  <div class="kicker">How to reproduce</div>
+  <ol class="steps"><li><span class="num">1</span><span>Grep ExecutionPayloadV4::from_block_unchecked. Confirm getPayloadV6 uses from_block_unchecked_with_bal. Read payload.rs:1739-1751.</span></li></ol>
+  <pre class="code">1735:1750:alloy/crates/rpc-types-engine/src/payload.rs
+// from_block_unchecked sets blockAccessList from header.block_access_list_hash</pre>
+  <p class="cap">Dead on the production getPayloadV6 path. The hash-bytes fallback remains in the crate.</p>
+  <div class="kicker">Short-term remediation</div>
+  <p>Remove the hash-bytes fallback or make from_block_unchecked require BAL bytes once Amsterdam is in the payload type.</p>
+  <div class="kicker">Long-term remediation</div>
+  <p>Keep from_block_unchecked_with_bal as the only constructor the Engine envelope uses, and fail compilation if the hash-sized path is selected for V4.</p>
+  <div class="kicker">Expected-safe retest</div>
+  <p>getPayloadV6 still emits decodable BAL bytes. A test that from_block_unchecked is unused on the V6 path remains green.</p>
+  <p class="ev">Evidence: E12 source grep from_block_unchecked</p>
+</article>
+
+
+<article class="finding" id="HACK-RETH-08">
+  <div class="finding-lead">paradigmxyz / reth · HACK-RETH-08</div>
+  <div class="f-card">
+    <h3><span class="fn">8.</span> BAL-derived state root skips accounts that do not change the state root</h3>
+    <div class="f-grid">
+      <div class="f-cell"><div class="meta-k">Severity</div><div class="sev-i">Informational</div></div>
+      <div class="f-cell"><div class="meta-k">Difficulty to reach</div>Medium</div>
+      <div class="f-cell"><div class="meta-k">Category</div>State &amp; Correctness</div>
+      <div class="f-cell"><div class="meta-k">Finding ID</div>HACK-RETH-08</div>
+      <div class="f-cell"><div class="meta-k">Remediation priority</div>P2</div>
+      <div class="f-cell"><div class="meta-k">Status</div><span class="sev-c">Open</span></div>
+      <div class="f-cell wide"><div class="meta-k">Affected</div><pre class="code" style="border:0;background:transparent;padding:0;margin:0">reth crates/engine/tree/src/tree/payload_processor/prewarm.rs:690-694
+reth crates/engine/tree/src/tree/state_root_strategy/mod.rs:44-50</pre></div>
+    </div>
+  </div>
+  <div class="kicker">Why this severity</div>
+  <p>Rated informational. The parallel path computes the state root from received BAL post-values and skips accounts whose entry does not change the state root. The unrepresentable case is EIP-161 deletion of a pre-existing empty account that still has storage. EIP-7523 declares that state absent from post-merge chains.</p>
+  <p><strong>Reachability.</strong> None on mainnet or any correctly launched post-merge chain. Requires a network that violates EIP-7523 / EIP-7610.</p>
+  <div class="split">
+    <div><div class="kicker">Prerequisites</div><p>A pre-existing empty account (nonce 0, balance 0, no code) that still has storage, and a block that deletes it. EIP-7523 L21/L31/L45; tests containing that state are invalid.</p></div>
+    <div><div class="kicker">Impact</div><p>Canonical State deletes the account. BAL-derived hashed state keeps it. The block is rejected on state root. Fail-closed on an illegal pre-state, not an accepted invalid block.</p></div>
+  </div>
+  <div class="kicker">What is wrong</div>
+  <p>if !account_info.changes_state_root(account_changes) { return; } at prewarm.rs:692-694. Reads-only entries have changes_state_root=false. reth documents the EIP-7523 reliance at state_root_strategy/mod.rs:44-50 and prewarm.rs:765-766.</p>
+  <div class="kicker">Exploit scenario</div>
+  <p>On a chain that still has EIP-161-deletable empty accounts with storage, a block that touches such an account can fail the BAL-derived root while the serial path would delete it. Mainnet post-merge state does not contain that account.</p>
+  <div class="kicker">Observation confidence and limits</div>
+  <p>Evidence class: Source plus info_decode_probe changes_state_root cases. No chain with EIP-7523-illegal state was executed.</p>
+  <div class="kicker">How to reproduce</div>
+  <ol class="steps"><li><span class="num">1</span><span>info_decode_probe.rs: reads-only changes_state_root=false; storage-write true. Read prewarm.rs:690-694 and the EIP-7523 comments.</span></li></ol>
+  <pre class="code">690:694:reth/.../prewarm.rs
+        let account_info = account_changes.account_info();
+        if !account_info.changes_state_root(account_changes) {
+            return;
+        }</pre>
+  <p class="cap">Accounts with no state-root-changing fields are omitted from the hashed overlay.</p>
+  <div class="kicker">Short-term remediation</div>
+  <p>Keep the EIP-7523 assumption documented. If a testnet wants empty accounts with storage, the BAL-derived root path cannot represent EIP-161 deletion and must fall back to the canonical overlay.</p>
+  <div class="kicker">Long-term remediation</div>
+  <p>Do not pretend the BAL encodes EIP-161 deletion. Either reject such pre-state at genesis or disable the BAL-derived root on networks that allow it.</p>
+  <div class="kicker">Expected-safe retest</div>
+  <p>Mainnet-shaped state still matches. A fixture that violates EIP-7523 is rejected or takes the serial root path. Do not require the BAL path to encode an unrepresentable deletion.</p>
+  <p class="ev">Evidence: E11 info_decode_probe · EIP-7523 · EIP-7610</p>
+</article>
+
+
+<article class="finding" id="HACK-RETH-09">
+  <div class="finding-lead">paradigmxyz / reth · HACK-RETH-09</div>
+  <div class="f-card">
+    <h3><span class="fn">9.</span> Received BAL is decoded before the item bound; nonce lists are unbounded</h3>
+    <div class="f-grid">
+      <div class="f-cell"><div class="meta-k">Severity</div><div class="sev-i">Informational</div></div>
+      <div class="f-cell"><div class="meta-k">Difficulty to reach</div>Low</div>
+      <div class="f-cell"><div class="meta-k">Category</div>Input Validation</div>
+      <div class="f-cell"><div class="meta-k">Finding ID</div>HACK-RETH-09</div>
+      <div class="f-cell"><div class="meta-k">Remediation priority</div>P2</div>
+      <div class="f-cell"><div class="meta-k">Status</div><span class="sev-c">Open</span></div>
+      <div class="f-cell wide"><div class="meta-k">Affected</div><pre class="code" style="border:0;background:transparent;padding:0;margin:0">reth crates/engine/tree/src/tree/payload_validator.rs:586-596
+reth .../bal/execute.rs:231-247</pre></div>
+    </div>
+  </div>
+  <div class="kicker">Why this severity</div>
+  <p>Rated informational. DecodedBal::from_rlp_bytes allocates the full list before validate_gas_limit. The bound counts addresses and storage keys only; balance_changes, nonce_changes and code_changes are bounded by the JSON-RPC body. JWT-authenticated CL path.</p>
+  <p><strong>Reachability.</strong> Any authenticated Engine caller. Not a public P2P message.</p>
+  <div class="split">
+    <div><div class="kicker">Prerequisites</div><p>A CL (or a holder of the Engine JWT) sends a payload whose BAL has a huge nonce_changes list on one address.</p></div>
+    <div><div class="kicker">Impact</div><p>CPU and memory on the Engine path before the item bound. info_decode_probe: 10_000 nonce_changes, total_bal_items=1, validate_gas_limit(30_000_000)=Ok. The hash compare still rejects a non-canonical list after execution.</p></div>
+  </div>
+  <div class="kicker">What is wrong</div>
+  <p>payload_validator.rs:586-588 decode, :590-596 validate_gas_limit. F-01 counts addresses and storage keys. convert_alloy_to_revm_bal copies again.</p>
+  <div class="kicker">Exploit scenario</div>
+  <p>An authenticated CL sends a BAL with 10_000 nonce_changes on one address. Item count is 1. Decode and convert allocate the lists. Execution then rebuilds a canonical list and the hash compare fails if those entries are not produced.</p>
+  <div class="kicker">Observation confidence and limits</div>
+  <p>Evidence class: Decode probe. Not a measured Engine RPC DoS; no reth binary.</p>
+  <div class="kicker">How to reproduce</div>
+  <ol class="steps"><li><span class="num">1</span><span>info_decode_probe.rs: 10_000 nonce_changes, total_bal_items=1, validate_gas_limit Ok.</span></li></ol>
+  <pre class="code">586:596:reth/.../payload_validator.rs
+        let decoded_bal =
+            ensure_ok!(input.try_decoded_access_list().map_err(BlockAccessListDecodeError::new))
+                .map(Arc::new);
+        if let Some(decoded_bal) = decoded_bal.as_deref() {
+            ensure_ok!(decoded_bal
+                .as_bal()
+                .validate_gas_limit(input.gas_limit())
+                .map_err(ConsensusError::from));
+        }</pre>
+  <p class="cap">Bound runs after full decode. Nonce/balance/code lists are outside F-01.</p>
+  <div class="kicker">Short-term remediation</div>
+  <p>Count nonce, balance and code entries in the bound, or cap those list lengths before convert. Prefer rejecting before convert_alloy_to_revm_bal.</p>
+  <div class="kicker">Long-term remediation</div>
+  <p>The Engine JWT already limits who can send this. The remaining issue is that F-01 as implemented does not bound the lists the workers will walk.</p>
+  <div class="kicker">Expected-safe retest</div>
+  <p>A payload with 10_000 nonce_changes on one address must fail the bound or a new list-length cap before convert. A canonical list at the gas-limit item cap must still pass.</p>
+  <p class="ev">Evidence: E11 info_decode_probe</p>
+</article>
+
+
+<article class="finding" id="HACK-RETH-10">
+  <div class="finding-lead">paradigmxyz / reth · HACK-RETH-10</div>
+  <div class="f-card">
+    <h3><span class="fn">10.</span> Block builder does not check the BAL item bound on the block it built</h3>
+    <div class="f-grid">
+      <div class="f-cell"><div class="meta-k">Severity</div><div class="sev-i">Informational</div></div>
+      <div class="f-cell"><div class="meta-k">Difficulty to reach</div>Low</div>
+      <div class="f-cell"><div class="meta-k">Category</div>Configuration</div>
+      <div class="f-cell"><div class="meta-k">Finding ID</div>HACK-RETH-10</div>
+      <div class="f-cell"><div class="meta-k">Remediation priority</div>P2</div>
+      <div class="f-cell"><div class="meta-k">Status</div><span class="sev-c">Open</span></div>
+      <div class="f-cell wide"><div class="meta-k">Affected</div><pre class="code" style="border:0;background:transparent;padding:0;margin:0">reth crates/ethereum/payload/src/lib.rs:451-501
+reth crates/evm/evm/src/execute.rs:515-520</pre></div>
+    </div>
+  </div>
+  <div class="kicker">Why this severity</div>
+  <p>Rated informational. default_ethereum_payload finishes with BasicBlockBuilder::finish, which encodes and hashes the built BAL and never calls validate_gas_limit. Validators including reth check the rebuilt list, so a violating block would be built and then rejected. Unreachable above about 4.2M gas (SPEC-04).</p>
+  <p><strong>Reachability.</strong> Builder path only, and only at gas limits where ITEM_COST * items can exceed the bound.</p>
+  <div class="split">
+    <div><div class="kicker">Prerequisites</div><p>A payload build with a gas limit low enough that a legal tx set can overflow the BAL item bound. SPEC-04: the buffer argument holds only above about 4M gas.</p></div>
+    <div><div class="kicker">Impact</div><p>reth would build a block every validator, including itself, rejects. No accepted invalid block. flashbots_validateBuilderSubmissionV6 is a separate unauthenticated path and is not used to raise this to Low.</p></div>
+  </div>
+  <div class="kicker">What is wrong</div>
+  <p>Grep of validate_gas_limit in reth: payload_validator, flashbots validation, execution stage. Not in BasicBlockBuilder::finish.</p>
+  <div class="kicker">Exploit scenario</div>
+  <p>A builder with a sub-4.2M gas limit includes enough BAL items to exceed 7928-20. Local finish succeeds. Engine validation then rejects on the rebuilt-list bound.</p>
+  <div class="kicker">Observation confidence and limits</div>
+  <p>Evidence class: Source grep. No built block at a sub-4.2M gas limit was executed.</p>
+  <div class="kicker">How to reproduce</div>
+  <ol class="steps"><li><span class="num">1</span><span>Read BasicBlockBuilder::finish at execute.rs:515-520. Grep validate_gas_limit in reth. Confirm payload_validator.rs:1365-1368 checks the rebuilt list.</span></li></ol>
+  <pre class="code">515:520:reth/crates/evm/evm/src/execute.rs
+// BasicBlockBuilder::finish encodes and hashes the built BAL
+// no validate_gas_limit</pre>
+  <p class="cap">Validator-side check remains. Builder can emit a block that will not stick.</p>
+  <div class="kicker">Short-term remediation</div>
+  <p>Call Bal::validate_gas_limit in BasicBlockBuilder::finish and fail the payload build when the bound is exceeded.</p>
+  <div class="kicker">Long-term remediation</div>
+  <p>Unreachable on mainnet-shaped gas limits per SPEC-04. Still worth the check so a devnet with a tiny gas limit fails at build rather than at every validator.</p>
+  <div class="kicker">Expected-safe retest</div>
+  <p>A constructed block over the item bound must fail finish. A mainnet-gas-limit block must still build.</p>
+  <p class="ev">Evidence: E12 source grep validate_gas_limit</p>
+</article>
+
+
+<article class="finding" id="HACK-RETH-11">
+  <div class="finding-lead">paradigmxyz / reth · HACK-RETH-11</div>
+  <div class="f-card">
+    <h3><span class="fn">11.</span> Structural BAL rules are enforced only through the rebuilt hash</h3>
+    <div class="f-grid">
+      <div class="f-cell"><div class="meta-k">Severity</div><div class="sev-i">Informational</div></div>
+      <div class="f-cell"><div class="meta-k">Difficulty to reach</div>Low</div>
+      <div class="f-cell"><div class="meta-k">Category</div>State &amp; Correctness</div>
+      <div class="f-cell"><div class="meta-k">Finding ID</div>HACK-RETH-11</div>
+      <div class="f-cell"><div class="meta-k">Remediation priority</div>P2</div>
+      <div class="f-cell"><div class="meta-k">Status</div><span class="sev-c">Open</span></div>
+      <div class="f-cell wide"><div class="meta-k">Affected</div><pre class="code" style="border:0;background:transparent;padding:0;margin:0">revm crates/state/src/bal/account.rs:117-142
+revm crates/state/src/bal/writes.rs:18-21</pre></div>
+    </div>
+  </div>
+  <div class="kicker">Why this severity</div>
+  <p>Rated informational. Sorting, uniqueness, one-list-per-slot, one entry per index, and index &lt;= n+1 are not checked when a received BAL is decoded or converted. The rebuilt list is canonical and a structural lie fails the header hash compare after execution. Verdict is correct. Cost is one execution per invalid block.</p>
+  <p><strong>Reachability.</strong> Any builder. Fail-closed after execution.</p>
+  <div class="split">
+    <div><div class="kicker">Prerequisites</div><p>A received BAL that is unsorted, has a slot in both storage_changes and storage_reads, or repeats an index.</p></div>
+    <div><div class="kicker">Impact</div><p>Workers may execute against a non-canonical oracle. Canonical rebuild differs, hash compare fails, payload INVALID. No accepted invalid block. No CPU DoS beyond one execution was measured.</p></div>
+  </div>
+  <div class="kicker">What is wrong</div>
+  <p>clone_from_alloy folds storage_changes and storage_reads into one BTreeMap (a slot in both becomes reads-only, write dropped). BalWrites::new sorts. Duplicate addresses collapse in AddressIndexMap. info_decode_probe: unsorted addresses convert Ok; slot-in-both becomes reads-only.</p>
+  <div class="kicker">Exploit scenario</div>
+  <p>A builder sends unsorted addresses or a slot in both lists. Conversion succeeds. Execution produces a canonical list. Hash compare rejects. The node has already executed the block.</p>
+  <div class="kicker">Observation confidence and limits</div>
+  <p>Evidence class: Conversion probe. Parallel-path soundness still holds because workers only read indices below their own and the outer hash compare is mandatory.</p>
+  <div class="kicker">How to reproduce</div>
+  <ol class="steps"><li><span class="num">1</span><span>info_decode_probe.rs: unsorted addresses convert Ok and sort on into_alloy_bal. A slot in both storage_changes and storage_reads becomes reads-only, write dropped.</span></li></ol>
+  <pre class="code">117:142:revm/crates/state/src/bal/account.rs
+// clone_from_alloy folds storage_changes and storage_reads into one BTreeMap</pre>
+  <p class="cap">Structural rules are not a decode error. They are a post-execution hash mismatch.</p>
+  <div class="kicker">Short-term remediation</div>
+  <p>Optionally reject unsorted or duplicate-slot lists at convert_alloy_to_revm_bal to save an execution. Keep the hash compare as the consensus gate.</p>
+  <div class="kicker">Long-term remediation</div>
+  <p>Do not skip the hash compare. Early structural reject is an optimization, not a second source of truth.</p>
+  <div class="kicker">Expected-safe retest</div>
+  <p>Unsorted and slot-in-both payloads still INVALID. A canonical list still VALID. Early reject, if added, must not change the VALID set.</p>
+  <p class="ev">Evidence: E11 info_decode_probe · parallel-path soundness in 03-impl-map</p>
+</article>
+
+</section>
+
+<section class="section" id="s12">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Additional follow-through items</h2>
+  <p>Items worth acting on for which no exploitable consequence was established in this R1. They are deliberately not counted as findings and do not appear in any severity total, because inflating a count with items that were not demonstrated would make every other number in this report harder to trust.</p>
+  <div class="obs">
+    <h3>HACK-OBS-01 · hive consume-engine and live newPayloadV5 were not run</h3>
+    <p>No reth node binary was built. Docker/hive was missing on the review host. HACK-RETH-01 is established on EELS, EEST, geth blocktest, and alloy-evm EthBlockExecutor. It is not established as a JSON-RPC Engine response from reth. Action. Run hive consume engine, or engine_newPayloadV5, on the EEST deploy_after_fork payload at this pin.</p>
+    <p class="ev">Evidence: E13 00-setup tooling table · reth binary missing</p>
+  </div>
+  <div class="obs">
+    <h3>HACK-OBS-02 · HACK-RETH-02 was not replayed as sealed BAL bytes</h3>
+    <p>The netting bug is demonstrated on BalWrites and libFuzzer. A patched double-commit executor that emits encoded BAL bytes and hash-compares against the spec writer was not run. Action. Add that round trip before calling the Medium reachable.</p>
+    <p class="ev">Evidence: E05 E06 · coverage remaining P1</p>
+  </div>
+  <div class="obs">
+    <h3>HACK-OBS-03 · besu, nethermind, and erigon were not run on the empty-predeploy fixture</h3>
+    <p>The second EL in this report is geth. Naming those other clients as agreeing would be an assumption. Action. Run the same EEST fixtures if a split-risk claim needs three EL oracles.</p>
+    <p class="ev">Evidence: E04 geth only</p>
+  </div>
+  <div class="obs">
+    <h3>HACK-OBS-04 · snap-sync BAL catch-up remains out of scope</h3>
+    <p>About 2,500 lines under crates/snap-sync/ were not reviewed beyond noting the decode bound. Action. Separate review if snap-sync BAL is enabled on a network.</p>
+    <p class="ev">Evidence: 00-setup out of scope</p>
+  </div>
+</section>
+
+<section class="section" id="s13">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Remediation priorities</h2>
+  <p>Priority is derived from severity and difficulty together, so an easily reached low is scheduled ahead of a hard-to-reach high when the path is live. HACK-RETH-01 stays P0 because fork activation on a misconfigured genesis is a one-time split. HACK-RETH-02 is P1 because the primitive is wrong and the executor does not currently reach it.</p>
+  <div class="pri-row"><span>P0 · 1</span><span>P1 · 2</span><span>P2 · 8</span></div>
+  <h3>P0: Before any Amsterdam network that might omit predeploys</h3>
+  <table class="grid"><thead><tr><th>ID</th><th>Finding</th><th>Severity</th><th>Status</th></tr></thead><tbody><tr><td>HACK-RETH-01</td><td>System calls accept a block when a 7002, 7251 or 8282 predeploy has no code</td><td class='sev-h'>HIGH</td><td>Open</td></tr></tbody></table>
+  <h3>P1: Before relying on the BAL primitive or eth/71 BAL sync</h3>
+  <table class="grid"><thead><tr><th>ID</th><th>Finding</th><th>Severity</th><th>Status</th></tr></thead><tbody><tr><td>HACK-RETH-02</td><td>BalWrites nets a second same-index commit against the wrong baseline</td><td class='sev-m'>MEDIUM</td><td>Open</td></tr>
+<tr><td>HACK-RETH-03</td><td>BlockAccessLists wire decoder allocates per item with no count bound</td><td class='sev-l'>LOW</td><td>Open</td></tr></tbody></table>
+  <h3>P2: Scheduled remediation</h3>
+  <table class="grid"><thead><tr><th>ID</th><th>Finding</th><th>Severity</th><th>Status</th></tr></thead><tbody><tr><td>HACK-RETH-04</td><td>newPayloadV5 and forkchoiceUpdatedV4 accept pre-Amsterdam timestamps</td><td class='sev-l'>LOW</td><td>Open</td></tr>
+<tr><td>HACK-RETH-05</td><td>BlockAccessIndex is u64 while the spec type is uint32</td><td class='sev-i'>INFORMATIONAL</td><td>Open</td></tr>
+<tr><td>HACK-RETH-06</td><td>Withdrawal increment comment says zero withdrawals are skipped</td><td class='sev-i'>INFORMATIONAL</td><td>Open</td></tr>
+<tr><td>HACK-RETH-07</td><td>ExecutionPayloadV4 from_block_unchecked fills blockAccessList with the hash</td><td class='sev-i'>INFORMATIONAL</td><td>Open</td></tr>
+<tr><td>HACK-RETH-08</td><td>BAL-derived state root skips accounts that do not change the state root</td><td class='sev-i'>INFORMATIONAL</td><td>Open</td></tr>
+<tr><td>HACK-RETH-09</td><td>Received BAL is decoded before the item bound; nonce lists are unbounded</td><td class='sev-i'>INFORMATIONAL</td><td>Open</td></tr>
+<tr><td>HACK-RETH-10</td><td>Block builder does not check the BAL item bound on the block it built</td><td class='sev-i'>INFORMATIONAL</td><td>Open</td></tr>
+<tr><td>HACK-RETH-11</td><td>Structural BAL rules are enforced only through the rebuilt hash</td><td class='sev-i'>INFORMATIONAL</td><td>Open</td></tr></tbody></table>
+</section>
+
+<section class="section" id="s14">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Retest record</h2>
+  <p>Verification is recorded in this document rather than sold as a separate report. Each row states what a passing retest must demonstrate, and what was observed when it ran.</p>
+  <p>0 retested · 11 awaiting fixes · 0 with no retest expectation recorded.</p>
+  <table class="grid">
+    <thead><tr><th>ID</th><th>What a passing retest must show</th><th>Outcome</th></tr></thead>
+    <tbody><tr><td>HACK-RETH-01</td><td>Empty-predeploy fixtures must fail closed on reth with the same verdict as EELS InvalidBlock and geth empty system contract. A chain with the four predeploys deployed must still produce VALID blocks. Control: REVERT at 7002 must remain BLOCK_ERR.</td><td>NOT TESTED<br>awaiting upstream fixes</td></tr>
+<tr><td>HACK-RETH-02</td><td>HEAD writer must match spec on A-F. libFuzzer HEAD-vs-spec must stop crashing. A reth-shaped empty block and a withdrawal-to-predeploy block must still report same-index-field-dups=0. A sealed-BAL round trip through the block executor remains unrun in this R1.</td><td>NOT TESTED<br>awaiting upstream fixes</td></tr>
+<tr><td>HACK-RETH-03</td><td>A 10 MiB 0xc0 BlockAccessLists message must fail to decode. A valid 1024-item response must still decode. RSS during decode must stay in line with the requested count, not the frame size.</td><td>NOT TESTED<br>awaiting upstream fixes</td></tr>
+<tr><td>HACK-RETH-04</td><td>Chain spec with amsterdam at T: validate_payload_timestamp(V5, T-1, Payload) and (V4, T-1, PayloadAttributes) both UnsupportedFork; (V5, T, Payload) Ok. A live engine_newPayloadV5 still needs a reth binary.</td><td>NOT TESTED<br>awaiting upstream fixes</td></tr>
+<tr><td>HACK-RETH-05</td><td>RLP of 2^32 and u64::MAX must fail decode. A valid uint32 index at n+1 must still succeed.</td><td>NOT TESTED<br>awaiting upstream fixes</td></tr>
+<tr><td>HACK-RETH-06</td><td>Zero-amount withdrawal recipient remains in the rebuilt BAL. Comment matches the loop.</td><td>NOT TESTED<br>awaiting upstream fixes</td></tr>
+<tr><td>HACK-RETH-07</td><td>getPayloadV6 still emits decodable BAL bytes. A test that from_block_unchecked is unused on the V6 path remains green.</td><td>NOT TESTED<br>awaiting upstream fixes</td></tr>
+<tr><td>HACK-RETH-08</td><td>Mainnet-shaped state still matches. A fixture that violates EIP-7523 is rejected or takes the serial root path. Do not require the BAL path to encode an unrepresentable deletion.</td><td>NOT TESTED<br>awaiting upstream fixes</td></tr>
+<tr><td>HACK-RETH-09</td><td>A payload with 10_000 nonce_changes on one address must fail the bound or a new list-length cap before convert. A canonical list at the gas-limit item cap must still pass.</td><td>NOT TESTED<br>awaiting upstream fixes</td></tr>
+<tr><td>HACK-RETH-10</td><td>A constructed block over the item bound must fail finish. A mainnet-gas-limit block must still build.</td><td>NOT TESTED<br>awaiting upstream fixes</td></tr>
+<tr><td>HACK-RETH-11</td><td>Unsorted and slot-in-both payloads still INVALID. A canonical list still VALID. Early reject, if added, must not change the VALID set.</td><td>NOT TESTED<br>awaiting upstream fixes</td></tr></tbody>
+  </table>
+</section>
+
+<section class="section" id="s15">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Appendix A: Evidence register</h2>
+  <p>Every finding cites this register by identifier.</p>
+  <table class="grid">
+    <thead><tr><th>ID</th><th>Series</th><th>Summary</th><th>Kind</th></tr></thead>
+    <tbody>
+      <tr><td>E01</td><td>alloy-evm empty-predeploy probe</td><td>c01_empty_predeploy_probe.rs on alloy-evm 0.39.0. BLOCK_OK / REVERT BLOCK_ERR / PRECHECK_ERR. BAL dump dups=0. SHA-256 2818d7bdbc9bce6ce5c759bfc31e4ea114cfb73a821877400bc254d9c24ef3c4</td><td>harness</td></tr>
+      <tr><td>E02</td><td>EELS apply_body</td><td>eels_empty_predeploy.py. InvalidBlock at 7002. SHA-256 f12494ac1bd97e9896ec5ea44033c3218fac20bc4fd5a6a414b7b25b4635833d</td><td>oracle</td></tr>
+      <tr><td>E03</td><td>EEST fill</td><td>deploy_after_fork 8 passed. SYSTEM_CONTRACT_EMPTY.</td><td>fixture</td></tr>
+      <tr><td>E04</td><td>geth blocktest</td><td>evm 1.17.6 a5b90d2a. empty system contract; pass true. SUMMARY SHA-256 9701981b511052c70146f5063e2545d1f85b015194d02878850d71beafc263ed</td><td>oracle</td></tr>
+      <tr><td>E05</td><td>BalWrites tests</td><td>vectors/bal_netting_fix. SHA-256 2f09a18e0d31df8c817ee73b07830f58e286e1f03197fcdd09d8b9eddf7943c7</td><td>harness</td></tr>
+      <tr><td>E06</td><td>BalWrites libFuzzer</td><td>Crash at 596 execs. Panic-only 2,855,492 / 0 panics.</td><td>fuzz</td></tr>
+      <tr><td>E07</td><td>Wire RSS probe</td><td>64.2x / 657 MB / 0.33 s. BlockBodies 24.2x.</td><td>harness</td></tr>
+      <tr><td>E08</td><td>reth cargo test</td><td>Vultr rustc 1.95.0 pin 1136e114. SUMMARY SHA-256 97eb2504de7e9c3227800c3d1bbe40d2abae4f4f0bbe4b1706a8c4ce2acecda4</td><td>transcript</td></tr>
+      <tr><td>E09</td><td>Wire libFuzzer</td><td>BlockAccessLists::decode 7,483,083 runs, 0 crashes. Bal::decode 14,370,072 runs, 0 crashes.</td><td>fuzz</td></tr>
+      <tr><td>E10</td><td>Timestamp probe</td><td>l02_timestamp_probe.rs. V5/V4 hole is Ok.</td><td>harness</td></tr>
+      <tr><td>E11</td><td>info_decode_probe</td><td>u64 index, nonce_changes unbounded, unsorted, slot-in-both, changes_state_root.</td><td>harness</td></tr>
+      <tr><td>E12</td><td>Source grep</td><td>from_block_unchecked; validate_gas_limit call sites; BalWrites::update callers.</td><td>analysis</td></tr>
+      <tr><td>E13</td><td>Setup / RUNLOG</td><td>00-setup.md SHA-256 6ef646365ed783e48740b3cb4a5e21294d2d26d507421a47118b183ac517b4eb. RUNLOG SHA-256 23db246b6156e469302c68e8da81ef4a38396cff49d33313b19252f468dab39f</td><td>analysis</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="section" id="s16">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Appendix B: What held up</h2>
+  <p>Controls that were examined and did not produce a finding. Recorded because “we found four things” and “we looked at fourteen and four were wrong” are different statements.</p>
+  <h3>Rebuilt BAL hash compare rejects a lying received list</h3>
+  <p>Workers execute against the received BAL as an oracle. The canonical path rebuilds the list and compares hashes in consensus validation. A lie fails closed after execution. HACK-RETH-11 records that structural rules are not checked earlier; it does not undo the compare.</p>
+  <h3>Workers only read entries below their own index</h3>
+  <p>revm BalWrites::get returns the last write with index strictly less than the current index. A worker cannot read a later transaction's writes from the received list. That is the property that makes speculative execution compatible with the hash compare.</p>
+  <h3>Spec alignment on the traced EIP-7928 matrix</h3>
+  <p>Aside from the named divergences, the 74 EIP rows and the 29 spec-audit edge cases that were re-traced match EELS on verdict and BAL bytes. reth follows EELS on the 13 open spec-text ambiguities (report of the spec audit, readings in the prior HB-AR-2026.10 draft).</p>
+  <h3>geth and EELS agree on empty system contracts</h3>
+  <p>The High is a reth/alloy-evm miss relative to two independent oracles, not a three-way disagreement. EEST deploy_after_fork expects SYSTEM_CONTRACT_EMPTY. That is how HACK-RETH-01 was caught rather than assumed.</p>
+</section>
+
+<section class="section" id="s17">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Appendix C: Reconciliation and traceable records</h2>
+  <h3>Counting treatment</h3>
+  <table class="grid">
+    <thead><tr><th>Category</th><th>Count</th><th>Counting treatment</th></tr></thead>
+    <tbody>
+      <tr><td>Recorded findings</td><td>11</td><td>Cover tiles, chapter 2, chapter 10, chapter 11.</td></tr>
+      <tr><td>Folded test-gap row (I-01)</td><td>1</td><td>Absorbed into HACK-RETH-02. Not a twelfth card.</td></tr>
+      <tr><td>Follow-through observations</td><td>4</td><td>Outside severity totals.</td></tr>
+      <tr><td>Spec-text findings (prior audit)</td><td>13</td><td>EIP wording. Not reth defects. Listed in the spec audit.</td></tr>
+      <tr><td>cargo-audit RUSTSEC-2026-0185 quinn-proto</td><td>1</td><td>QUIC stack. Not a BAL finding. Not in the 11.</td></tr>
+    </tbody>
+  </table>
+  <h3>Finding reconciliation against the working papers</h3>
+  <table class="grid">
+    <thead><tr><th>Working ID</th><th>Retained subject</th><th>Current destination</th></tr></thead>
+    <tbody>
+      <tr><td>C-01</td><td>Empty system predeploys</td><td>HACK-RETH-01 High</td></tr>
+      <tr><td>H-01</td><td>BalWrites same-index netting</td><td>HACK-RETH-02 Medium</td></tr>
+      <tr><td>L-01</td><td>eth/71 per-item alloc</td><td>HACK-RETH-03 Low</td></tr>
+      <tr><td>L-02</td><td>V5/V4 timestamp arms</td><td>HACK-RETH-04 Low</td></tr>
+      <tr><td>I-01</td><td>Missing same-index tests</td><td>Folded into HACK-RETH-02</td></tr>
+      <tr><td>I-02 … I-08</td><td>Index width, comment, V4 helper, EIP-7523, decode order, builder bound, structural via hash</td><td>HACK-RETH-05 … HACK-RETH-11</td></tr>
+    </tbody>
+  </table>
+  <h3>Evidence index with artifact hashes</h3>
+  <table class="grid">
+    <thead><tr><th>ID</th><th>Artifact</th><th>SHA-256</th></tr></thead>
+    <tbody>
+      <tr><td>E01</td><td>c01_empty_predeploy_probe.rs</td><td>2818d7bdbc9bce6ce5c759bfc31e4ea114cfb73a821877400bc254d9c24ef3c4</td></tr>
+      <tr><td>E02</td><td>eels_empty_predeploy.py</td><td>f12494ac1bd97e9896ec5ea44033c3218fac20bc4fd5a6a414b7b25b4635833d</td></tr>
+      <tr><td>E04</td><td>geth SUMMARY.txt</td><td>9701981b511052c70146f5063e2545d1f85b015194d02878850d71beafc263ed</td></tr>
+      <tr><td>E04</td><td>deposit blocktest.out</td><td>46c91ea37c334dbc4a3b577c4a1081a0eac23ccef6a0920847bf3b93fceda8b6</td></tr>
+      <tr><td>E04</td><td>exit blocktest.out</td><td>e4468836a72b1aac2c25c7d8d484e9a8713903bfcd4258f355b4ed770d12acd3</td></tr>
+      <tr><td>E05</td><td>bal_netting_fix/src/lib.rs</td><td>2f09a18e0d31df8c817ee73b07830f58e286e1f03197fcdd09d8b9eddf7943c7</td></tr>
+      <tr><td>E08</td><td>reth_cargo_test/SUMMARY.txt</td><td>97eb2504de7e9c3227800c3d1bbe40d2abae4f4f0bbe4b1706a8c4ce2acecda4</td></tr>
+      <tr><td>E13</td><td>RUNLOG.md</td><td>23db246b6156e469302c68e8da81ef4a38396cff49d33313b19252f468dab39f</td></tr>
+      <tr><td>-</td><td>reth Cargo.lock</td><td>cc123692864221a97cf1bc8ceb95e19a9086a3e64d4eab2c4772d2bff52e061f</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="section" id="s18">
+  <div class="page-head">paradigmxyz / reth · 20 September 2026</div>
+  <h2>Appendix D: Document control and terms</h2>
+  <h3>Version history</h3>
+  <table class="grid">
+    <thead><tr><th>Version</th><th>Date</th><th>Change</th><th>Author</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td>20 September 2026</td><td>First cumulative baseline in this format. All findings open; no fixes verified.</td><td>Hackerbane</td></tr>
+    </tbody>
+  </table>
+  <h3>Distribution</h3>
+  <p>This document reports what was observed against the revisions named in Scope. Findings reflect that revision.</p>
+  <h3>References</h3>
+  <ul>
+    <li>Working papers: audits/reth-eip-7928/ (findings.csv, 07-findings, 06-differential, vectors/)</li>
+    <li>Prior Halborn-shaped draft: HB-AR-2026.10 (same pin, different section tree)</li>
+    <li>EIP-7928 @ d2a64c2d · execution-apis @ 465d1b98 · EELS @ d4c28bfe7</li>
+  </ul>
+  <h3>Terms</h3>
+  <p>This assessment was performed by Hackerbane against the revisions named in Scope, within the
+  effort stated on the cover. It reports what was observed. It is evidence of a time-boxed review
+  and is not a certification, a warranty, or a statement that the system is free of defects.
+  Findings reflect the reviewed revision; code changed after that revision was not examined.</p>
+  <p>Generated for print on 20 September 2026 from 11 validated finding records. ASCII apostrophes only.</p>
+  <p>The client is written in Rust. <a href="https://hackerbane.com/languages/rust">Rust smart contract audit</a>.</p>
+  <p class="closer"><a href="https://hackerbane.com">hackerbane.com</a> · <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off--> · HACK-AR-2026-RETH-EIP-7928 R1</p>
+</section>
+</div>
+<aside class="hb-cta" aria-label="Request a security audit">
+  <p class="hb-cta-k">Work with Hackerbane</p>
+  <h2>Building protocol clients, bridges, or compilers?</h2>
+  <p>Send the repository and target launch date for a written scope and fixed quote within two business days. Focused PR reviews start at $5,000; full audits start at $18,000.</p>
+  <div class="hb-cta-actions">
+    <a class="hb-cta-btn" href="https://hackerbane.com/request?from=report-reth-eip-7928">Request an audit</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/blockchain-infrastructure-audit">Blockchain infrastructure audits</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/downloads/hackerbane-security-and-confidentiality.pdf">Security &amp; Confidentiality Brief (PDF)</a>
+  </div>
+</aside>
+</body>
+</html>

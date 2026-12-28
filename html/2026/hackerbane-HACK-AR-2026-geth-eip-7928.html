@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>go-ethereum EIP-7928 security audit | Hackerbane</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <meta name="description" content="Security audit of go-ethereum's EIP-7928 block-level access lists. System calls run before withdrawals at n+1, and Merge keeps the last write across them.">
+  <link rel="canonical" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-geth-eip-7928.html">
+  <link rel="alternate" hreflang="en" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-geth-eip-7928.html">
+  <link rel="alternate" hreflang="x-default" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-geth-eip-7928.html">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Hackerbane">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="go-ethereum EIP-7928 security audit | Hackerbane">
+  <meta property="og:description" content="Security audit of go-ethereum's EIP-7928 block-level access lists. System calls run before withdrawals at n+1, and Merge keeps the last write across them.">
+  <meta property="og:url" content="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-geth-eip-7928.html">
+  <meta property="og:image" content="https://hackerbane.com/og?title=go-ethereum%20EIP-7928%20security%20audit">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="go-ethereum EIP-7928 security audit | Hackerbane">
+  <meta property="article:published_time" content="2026-09-22">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="go-ethereum EIP-7928 security audit | Hackerbane">
+  <meta name="twitter:description" content="Security audit of go-ethereum's EIP-7928 block-level access lists. System calls run before withdrawals at n+1, and Merge keeps the last write across them.">
+  <meta name="twitter:image" content="https://hackerbane.com/og?title=go-ethereum%20EIP-7928%20security%20audit">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","name":"go-ethereum EIP-7928 BALs","headline":"go-ethereum EIP-7928 BALs","abstract":"Security audit of go-ethereum's EIP-7928 block-level access lists. System calls run before withdrawals at n+1, and Merge keeps the last write across them.","description":"Security audit of go-ethereum's EIP-7928 block-level access lists. System calls run before withdrawals at n+1, and Merge keeps the last write across them.","url":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-geth-eip-7928.html","datePublished":"2026-09-22","inLanguage":"en","author":{"@id":"https://hackerbane.com/#organization"},"publisher":{"@id":"https://hackerbane.com/#organization"},"mainEntityOfPage":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-geth-eip-7928.html"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://hackerbane.com"},{"@type":"ListItem","position":2,"name":"Audit reports","item":"https://hackerbane.com/reports"},{"@type":"ListItem","position":3,"name":"go-ethereum EIP-7928 BALs","item":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-geth-eip-7928.html"}]}</script>
+  <style id="hb-hire-css">
+    .hb-hire { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; font-size: 10.5pt; line-height: 1.4; text-align: center; background: #0c0e0d; color: #f3f4f1; padding: 12px 16px; }
+    .hb-hire a { color: #c9a45c; }
+    .hb-cta { max-width: 210mm; margin: 28px auto 0; padding: 22px 24px; background: #0c0e0d; color: #f3f4f1; border: 1px solid #2b2c29; border-top: 2px solid #d4b46a; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; }
+    .hb-cta-k { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 8pt; letter-spacing: 0.14em; text-transform: uppercase; color: #d4b46a; margin: 0 0 6px; }
+    .hb-cta h2 { margin: 0 0 8px; font-size: 15pt; font-weight: 600; color: #f3f4f1; border: 0; padding: 0; }
+    .hb-cta p { margin: 0 0 14px; font-size: 10pt; color: #c5c7c1; max-width: 64ch; }
+    .hb-cta-actions { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+    .hb-cta-btn { display: inline-block; background: #d4b46a; color: #050505 !important; font-weight: 600; font-size: 9.5pt; padding: 9px 16px; text-decoration: none; border-radius: 4px; }
+    .hb-cta-link { color: #d4b46a !important; font-size: 9.5pt; text-decoration: underline; }
+    @media print { .hb-hire, .hb-cta { display: none !important; } }
+  </style>
+  <style>
+/* Hackerbane assessment theme.
+   Source: hackerbane.com report chrome (HACK-AR-2026-VLLM-TRANSLATION-FILE visual tokens).
+   Body paper is --sheet. Cover is --paper (near black).
+   Fonts: copy manrope-latin-wght.woff2, ibm-plex-mono-latin-400.woff2,
+   ibm-plex-mono-latin-500.woff2 next to the HTML as ./fonts/ and keep these urls.
+*/
+
+@font-face {
+      font-family: Manrope;
+      font-style: normal;
+      font-weight: 200 800;
+      font-display: swap;
+      src: url("/fonts/manrope-latin-wght.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-500.woff2") format("woff2");
+    }
+    :root {
+      --paper: #050505;
+      --ink: #f3f4f1;
+      --sheet: #f3f4f1;
+      --sheet-ink: #141714;
+      --rule: #3a3b38;
+      --brass: #d4b46a;
+      --proof: #7eb8a6;
+      --lake: #f2a3a3;
+      --vellum: #141414;
+      --muted: color-mix(in srgb, var(--sheet-ink) 56%, transparent);
+      --panel: color-mix(in srgb, var(--sheet-ink) 6%, var(--sheet));
+      --code: color-mix(in srgb, var(--sheet-ink) 8%, var(--sheet));
+    }
+
+    @page {
+      size: A4;
+      margin: 16mm 16mm 18mm 16mm;
+      background: var(--sheet);
+      @top-left {
+        content: "Hackerbane · Assessment Report";
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+      @bottom-left {
+        content: "HACK-AR-2026-GETH-EIP-7928";
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+      @bottom-right {
+        content: counter(page);
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+    }
+
+    @page:first {
+      margin: 0;
+      background: #050505;
+      @top-left { content: none; }
+      @bottom-left { content: none; }
+      @bottom-right { content: none; }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--sheet);
+      color: var(--sheet-ink);
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10pt;
+      line-height: 1.48;
+      font-weight: 400;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    h1, h2, .wordmark, .article-title, .cover-kicker, .finding-id {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .mono, .doc-id, .field-label, table.meta th,
+    .page-head, .cover-foot, .kicker, .sev, .loc,
+    table.grid th, .toc-num, .stat-label, .finding-tag {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    .seal-css {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      flex: 0 0 52px;
+      border: 2px solid currentColor;
+      box-sizing: border-box;
+    }
+    .seal-css .stem {
+      position: absolute;
+      top: 8px;
+      width: 6px;
+      height: 30px;
+      background: currentColor;
+    }
+    .seal-css .stem.l { left: 10px; }
+    .seal-css .stem.r { right: 10px; }
+    .seal-css .bar {
+      position: absolute;
+      top: 24px;
+      left: 6px;
+      width: 36px;
+      height: 2px;
+      background: currentColor;
+    }
+    .seal-css .tick {
+      position: absolute;
+      top: 10px;
+      left: 18px;
+      width: 2px;
+      height: 15px;
+      background: var(--brass);
+    }
+
+    .lockup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .wordmark {
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+    }
+    .lockup-org {
+      margin-left: auto;
+    }
+    .lockup-org svg {
+      display: block;
+      height: 22px;
+      width: auto;
+      color: currentColor;
+    }
+    .lockup-org .report-org-eye { fill: #76b900; }
+    .lockup-org-name {
+      font-size: 13pt;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: inherit;
+    }
+    .cover {
+      margin: -12mm -16mm 0;
+      padding: 16mm 18mm 14mm;
+      background: var(--paper);
+      color: var(--ink);
+      --muted: color-mix(in srgb, var(--ink) 56%, transparent);
+      min-height: 265mm;
+      display: flex;
+      flex-direction: column;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .cover-kicker {
+      font-size: 8.5pt;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin: 18mm 0 10px;
+      color: var(--brass);
+    }
+
+    .cover h1 {
+      font-size: 30pt;
+      line-height: 1.08;
+      margin: 0 0 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .cover-lede {
+      max-width: 62ch;
+      font-size: 11.5pt;
+      line-height: 1.4;
+      margin: 0 0 22px;
+      color: color-mix(in srgb, var(--ink) 78%, transparent);
+    }
+    .cover-lede code {
+      font-size: 10.5pt;
+      letter-spacing: 0;
+      color: inherit;
+    }
+
+    .cover code {
+      background: none;
+      padding: 0;
+      color: inherit;
+    }
+
+    /* Body `a` is --sheet-ink (#141714). That is unreadable on --paper. */
+    .cover a,
+    .cover-lede a,
+    .cover-meta a {
+      color: var(--brass);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .counts {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin: 0 0 22px;
+    }
+    .count {
+      background: var(--vellum);
+      border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      padding: 10px 8px 8px;
+      text-align: left;
+    }
+    .count .n {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 4px;
+      color: var(--ink);
+    }
+    .count .stat-label {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .count.lake { border-top: 3px solid var(--lake); }
+    .count.brass { border-top: 3px solid var(--brass); }
+    .count.muted { border-top: 3px solid var(--rule); }
+    .count.proof { border-top: 3px solid var(--proof); }
+
+    .cover-meta {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .cover-meta th,
+    .cover-meta td {
+      text-align: left;
+      vertical-align: bottom;
+      padding: 9px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      font-weight: 400;
+      color: var(--ink);
+    }
+    .cover-meta th {
+      width: 44mm;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .cover-meta a { color: var(--brass); }
+
+    .cover-foot {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 8pt;
+      color: var(--muted);
+    }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0 0 10px;
+      font-size: 7.5pt;
+      color: var(--muted);
+    }
+    .page-head .left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mini-seal {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      flex: 0 0 14px;
+      border: 1px solid var(--sheet-ink);
+    }
+    .mini-seal .stem {
+      position: absolute;
+      top: 2px;
+      width: 2px;
+      height: 8px;
+      background: var(--sheet-ink);
+    }
+    .mini-seal .stem.l { left: 3px; }
+    .mini-seal .stem.r { right: 3px; }
+    .mini-seal .bar {
+      position: absolute;
+      top: 6px;
+      left: 2px;
+      width: 8px;
+      height: 1px;
+      background: var(--sheet-ink);
+    }
+    .hair {
+      height: 1px;
+      background: var(--rule);
+      border: 0;
+      margin: 0 0 14px;
+    }
+
+    h2 {
+      font-size: 15pt;
+      line-height: 1.2;
+      margin: 16px 0 8px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+    h3 {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10.5pt;
+      font-weight: 700;
+      margin: 12px 0 6px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+    p { margin: 0 0 8px; }
+    a { color: var(--sheet-ink); }
+
+    .toc { list-style: none; margin: 0 0 16px; padding: 0; }
+    .toc li {
+      display: flex;
+      gap: 10px;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--rule);
+      align-items: flex-start;
+    }
+    .toc-num { width: 14mm; font-size: 8pt; color: var(--muted); flex: 0 0 14mm; }
+    .toc li span:last-child { min-width: 0; flex: 1; }
+
+    .callout {
+      background: var(--panel);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      page-break-inside: avoid;
+    }
+    .callout.lake { border-left: 3px solid var(--lake); }
+    .callout.proof { border-left: 3px solid var(--proof); }
+    .callout.brass { border-left: 3px solid var(--brass); }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .caps {
+      font-size: 8.6pt;
+      line-height: 1.42;
+      text-transform: uppercase;
+      background: var(--panel);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      border-left: 3px solid var(--brass);
+      padding: 12px 12px 10px;
+      margin: 8px 0 10px;
+    }
+    .caps p { margin: 0 0 8px; }
+    .caps p:last-child { margin: 0; }
+
+    table.grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 12px;
+      font-size: 9.5pt;
+    }
+    table.grid.keep { page-break-inside: avoid; }
+    table.grid th,
+    table.grid td {
+      border: 1px solid var(--rule);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+      font-weight: 400;
+      background: var(--sheet);
+    }
+    table.grid th {
+      background: var(--panel);
+      color: var(--muted);
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+    }
+    table.grid td.num { font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; }
+    table.grid thead th { width: auto; }
+
+    pre, code {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      letter-spacing: 0;
+    }
+    code {
+      font-size: 8.8pt;
+      background: var(--code);
+      padding: 0 3px;
+    }
+    pre {
+      background: var(--code);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      overflow-x: auto;
+      font-size: 8.2pt;
+      line-height: 1.45;
+      white-space: pre;
+      tab-size: 4;
+    }
+    pre code { background: none; padding: 0; }
+
+    table.listing {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--code);
+      border: 1px solid var(--rule);
+      margin: 0;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 7.8pt;
+      line-height: 1.45;
+    }
+    .listing-wrap {
+      overflow-x: auto;
+      margin: 4px 0 12px;
+      border: 1px solid var(--rule);
+      background: var(--code);
+    }
+    .listing-wrap table.listing { border: 0; }
+    table.listing td {
+      border: 0;
+      padding: 0 8px 0 0;
+      vertical-align: top;
+    }
+    table.listing td.ln {
+      width: 11mm;
+      color: var(--muted);
+      text-align: right;
+      padding: 1px 10px 1px 8px;
+      user-select: none;
+      white-space: nowrap;
+    }
+    table.listing td.src {
+      white-space: pre;
+      overflow-x: auto;
+      padding: 1px 10px 1px 0;
+    }
+    table.listing tbody tr:first-child td { padding-top: 8px; }
+    table.listing tbody tr:last-child td { padding-bottom: 8px; }
+
+    table.recs td:nth-child(1) { white-space: nowrap; width: 18mm; }
+    table.recs td:nth-child(2) { white-space: nowrap; width: 28mm; }
+    table.recs td:nth-child(4) { white-space: nowrap; width: 22mm; }
+    table.recs td:nth-child(3) { font-size: 9pt; line-height: 1.4; }
+
+    .finding {
+      border: 1px solid var(--rule);
+      background: var(--sheet);
+      padding: 12px 14px 10px;
+      margin: 0 0 14px;
+    }
+    .finding-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: baseline;
+      margin: 0 0 6px;
+    }
+    .finding-id {
+      font-size: 13pt;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .finding-meta {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 0 0 8px;
+    }
+    .finding-tag {
+      font-size: 7.5pt;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--rule);
+      padding: 2px 7px;
+      color: var(--muted);
+    }
+    .finding-tag.critical { color: var(--lake); border-color: var(--lake); font-weight: 500; }
+    .finding-tag.high { color: var(--lake); border-color: var(--lake); }
+    .finding-tag.medium { color: var(--brass); border-color: var(--brass); }
+    .finding-tag.low { color: var(--proof); border-color: var(--proof); }
+    .finding-tag.info { color: var(--muted); }
+    .finding-tag.proof { color: var(--proof); border-color: var(--proof); }
+    .count.critical { border-top: 3px solid var(--lake); }
+    .kicker {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    .loc {
+      font-size: 8pt;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+
+    .keep { page-break-inside: avoid; }
+    .section-break { page-break-before: always; break-before: page; }
+    strong { font-weight: 700; }
+
+    .body-wrap {
+      margin: 0 auto;
+      padding: 12mm 16mm 16mm;
+      max-width: 210mm;
+      background: var(--sheet);
+    }
+
+    .cover + .page-head { margin-top: 14mm; }
+
+    @media screen {
+      html, body {
+        background: var(--paper);
+        padding: 32px 16px 64px;
+      }
+      .body-wrap {
+        box-shadow: 0 28px 80px rgb(0 0 0 / 0.55);
+      }
+      .cover {
+        min-height: 0;
+      }
+    }
+
+    @media print {
+      html, body {
+        background: var(--sheet);
+        padding: 0;
+      }
+      .body-wrap {
+        box-shadow: none;
+        max-width: none;
+        padding: 0;
+      }
+      .cover {
+        margin: 0;
+        min-height: 297mm;
+        padding: 16mm 18mm 14mm;
+      }
+      .page-head,
+      hr.hair {
+        display: none;
+      }
+      .listing-wrap {
+        overflow: visible;
+      }
+      table.listing td.src {
+        white-space: pre-wrap;
+        overflow: visible;
+      }
+    }
+
+  </style>
+</head>
+<body>
+<div class="hb-hire" role="navigation" aria-label="Related work and services"><a href="https://hackerbane.com/research/eip-7928-geth-reth">Compare go-ethereum and reth on EIP-7928</a> <a href="https://hackerbane.com/languages/go">Go security audits</a> <a href="https://hackerbane.com/request">Request an audit</a></div>
+<div class="body-wrap">
+
+<section class="cover">
+    <div class="lockup">
+      <div class="seal-css" aria-hidden="true">
+        <span class="stem l"></span>
+        <span class="stem r"></span>
+        <span class="bar"></span>
+        <span class="tick"></span>
+      </div>
+      <div class="wordmark">Hackerbane</div>
+      <div class="lockup-org">
+        <span class="lockup-org-name">Ethereum</span>
+      </div>
+    </div>
+    <div class="cover-kicker">Assessment Report</div>
+    <h1>go-ethereum<br>EIP-7928 Block-Level Access Lists</h1>
+    <p class="cover-lede">
+      EIP-7928 adds a block-level access list that every Amsterdam block commits
+      in the header. This assessment covers
+      <a href="https://github.com/ethereum/go-ethereum">ethereum/go-ethereum</a>
+      at <code>5b5c9d06810f8dfcc092e8d1c35b34c11fa9b8fe</code>: sequential and
+      parallel BAL construction, Engine <code>NewPayloadV5</code> /
+      <code>GetPayloadV6</code>, and eth/71 serve caps. Review date is
+      22 September 2026.
+    </p>
+    <div class="counts">
+      <div class="count muted"><span class="n">0</span><span class="stat-label">Critical</span></div>
+      <div class="count lake"><span class="n">2</span><span class="stat-label">High</span></div>
+      <div class="count muted"><span class="n">0</span><span class="stat-label">Medium</span></div>
+      <div class="count proof"><span class="n">1</span><span class="stat-label">Low</span></div>
+      <div class="count muted"><span class="n">2</span><span class="stat-label">Info</span></div>
+    </div>
+    <table class="cover-meta">
+      <tbody>
+        <tr><th>Document</th><td>HACK-AR-2026-GETH-EIP-7928 &nbsp;/&nbsp; Crypto review (targeted)</td></tr>
+        <tr><th>System</th><td>ethereum/go-ethereum / EIP-7928 Block-Level Access Lists</td></tr>
+        <tr><th>Scope</th><td>BAL build, validate, Engine API, eth/71, system calls (see 2.4)</td></tr>
+        <tr><th>Review commit</th><td>5b5c9d06810f8dfcc092e8d1c35b34c11fa9b8fe</td></tr>
+        <tr><th>Review</th><td>September 22nd, 2026</td></tr>
+        <tr><th>Author</th><td>Hackerbane</td></tr>
+      </tbody>
+    </table>
+    <div class="cover-foot">
+      <a href="https://hackerbane.com">hackerbane.com</a>
+      <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off-->
+      <span>HACK-AR-2026-GETH-EIP-7928</span>
+    </div>
+  </section>
+
+  <div class="page-head">
+    <span class="left">
+      <span class="mini-seal" aria-hidden="true"><span class="stem l"></span><span class="stem r"></span><span class="bar"></span></span>
+      Hackerbane · Assessment Report
+    </span>
+    <span>HACK-AR-2026-GETH-EIP-7928</span>
+  </div>
+  <hr class="hair">
+
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><span class="toc-num">-</span><span>Document revision history</span></li>
+    <li><span class="toc-num">-</span><span>Contacts</span></li>
+    <li><span class="toc-num">1</span><span>Executive overview</span></li>
+    <li><span class="toc-num">1.1</span><span>Introduction</span></li>
+    <li><span class="toc-num">1.2</span><span>What we found</span></li>
+    <li><span class="toc-num">1.3</span><span>How this review was done</span></li>
+    <li><span class="toc-num">2</span><span>Scoring (BVSS)</span></li>
+    <li><span class="toc-num">2.1</span><span>Exploitability</span></li>
+    <li><span class="toc-num">2.2</span><span>Impact</span></li>
+    <li><span class="toc-num">2.3</span><span>Severity coefficient</span></li>
+    <li><span class="toc-num">2.4</span><span>Scope</span></li>
+    <li><span class="toc-num">3</span><span>Findings overview</span></li>
+    <li><span class="toc-num">4</span><span>Findings</span></li>
+    <li><span class="toc-num">4.1</span><span><a href="#HACK-01">(HACK-01) POST-EXECUTION SYSTEM CALLS RUN BEFORE WITHDRAWALS AT INDEX N+1</a></span></li>
+    <li><span class="toc-num">4.2</span><span><a href="#HACK-02">(HACK-02) MERGE LAST-WRITE-WINS SAME-INDEX POST-EXECUTION WRITES</a></span></li>
+    <li><span class="toc-num">5</span><span>Recommendations</span></li>
+    <li><span class="toc-num">6</span><span>Fuzz testing</span></li>
+    <li><span class="toc-num">7</span><span>Static analysis</span></li>
+    <li><span class="toc-num">8</span><span>Remediation record</span></li>
+    <li><span class="toc-num">9</span><span>Exhibit B</span></li>
+  </ol>
+
+  <h2>Document revision history</h2>
+  <table class="grid keep">
+    <thead><tr><th>Version</th><th>Modification</th><th>Date</th></tr></thead>
+    <tbody>
+      <tr><td>0.4</td><td>Draft Review</td><td>09/22/2026</td></tr>
+      <tr><td>0.5</td><td>Document ID changed from HB-AR-2026.13 to HACK-AR-2026-GETH-EIP-7928. No other changes.</td><td>10/05/2026</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Contacts</h2>
+  <table class="grid keep">
+    <thead><tr><th>Contact</th><th>Company</th><th>Email</th></tr></thead>
+    <tbody>
+      <tr><td>Hackerbane</td><td>Hackerbane</td><td><!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off--></td></tr>
+    </tbody>
+  </table>
+
+  <h2>1 &nbsp; Executive overview</h2>
+  <h3>1.1 &nbsp; Introduction</h3>
+  <p>
+    go-ethereum records every Amsterdam block's state accesses into a
+    block-level access list, hashes that list into the header, and
+    hash-compares a rebuilt list on import. Pre-execution system calls use
+    index 0. Transactions use 1..n. Post-execution system calls and
+    EIP-4895 withdrawals share index n+1. The list is an Engine API field
+    on <code>ExecutionPayloadV4</code> and an eth/71 object on the wire.
+  </p>
+  <p>
+    Hackerbane reviewed
+    <a href="https://github.com/ethereum/go-ethereum">ethereum/go-ethereum</a>
+    at <code>5b5c9d06810f8dfcc092e8d1c35b34c11fa9b8fe</code>. Report date is
+    22 September 2026. Scope, commit, and file list are in section 2.4.
+  </p>
+
+  <h3>1.2 &nbsp; What we found</h3>
+  <p>
+    Geth at this pin disagrees with EELS on the BAL hash of two EEST
+    cross-index fixtures. <code>StateProcessor.Process</code> runs 7002,
+    7251, and the two 8282 calls, then <code>Beacon.Finalize</code>
+    withdrawals, all at index n+1 (HACK-01). EELS <code>apply_body</code>
+    does withdrawals first. Each geth system call <code>Prepare</code>s a
+    fresh construction list and <code>Merge</code>s last-write-wins, so a
+    slot written then restored across two calls at n+1 is encoded as a
+    write of the last post-value (HACK-02). 1207 other filled EEST cases
+    pass. Empty 7002/7251/8282 code returns <code>empty system contract</code>.
+    Engine V4/V5 fork codes are <code>-38005</code> and <code>-32602</code>.
+    <code>DecodeRLP</code> allocates the full list before
+    <code>ValidateSize</code> (HACK-03).
+  </p>
+  <h3>Open Highs</h3>
+  <table class="grid keep">
+    <thead><tr><th>ID</th><th>Action</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>HACK-01</td><td>Run withdrawals, then the four request system calls, on one construction list at n+1.</td><td>PENDING</td></tr>
+      <tr><td>HACK-02</td><td>Net same-index post-execution writes against the value at the start of the index.</td><td>PENDING</td></tr>
+    </tbody>
+  </table>
+
+  <h3>1.3 &nbsp; How this review was done</h3>
+  <ul>
+    <li>Manual read of the files in section 2.4 at <code>5b5c9d06</code>.</li>
+    <li><code>go test</code> on <code>./core/types/bal</code>, <code>./core -run '^TestBAL'</code>, <code>./core/state -run TestApplyBlockAccessList</code>, catalyst NewPayloadV5 / GetPayloadV6 / bodies V2, <code>./core/rawdb -run BAL</code>.</li>
+    <li>Vultr <code>vhp-8c-16gb-amd</code>: package tests on <code>./core</code>, <code>./core/state</code>, <code>./eth/catalyst</code>, <code>./eth/protocols/eth</code>, <code>./consensus/beacon</code>, <code>./miner</code>. All pass. Instance destroyed after log copy.</li>
+    <li><code>geth-evm blocktest</code> 1.17.6-unstable-<code>5b5c9d06</code> on 208 filled EEST files: 1207 pass, 3 fail, all <code>access list hash mismatch</code>.</li>
+    <li>Decode alloc vector: 1.5e6 empty accounts, 40.5 MiB RLP, then <code>ValidateSize</code> reject.</li>
+    <li>hive <code>ethereum/engine --sim.limit Amsterdam</code>: 0 tests (no Amsterdam/BAL suite on that hive commit). Client image is <code>ethereum/client-go:latest</code>, not this pin.</li>
+    <li><code>go vet</code> go1.26.1 on <code>./core/</code>, <code>./core/types/bal/</code>, <code>./core/state/</code>, <code>./eth/catalyst/</code>, <code>./consensus/beacon/</code>, <code>./miner/</code>, <code>./eth/protocols/eth/</code>: clean.</li>
+  </ul>
+  <p>See chapters 6 and 7 for fuzz and static analysis.</p>
+
+  <h2>2 &nbsp; Scoring (BVSS)</h2>
+  <p>
+    Each finding gets a BVSS vector. Exploitability is Attack Origin, Attack
+    Cost, and Attack Complexity. Impact is Confidentiality, Integrity,
+    Availability, Deposit, and Yield. The coefficient is Reversibility
+    times Scope. The printed score is min(10, E * I * C * 10), rounded up
+    to one decimal.
+  </p>
+  <p class="mono">S = min(10, E * I * C * 10)</p>
+
+  <h3>2.1 &nbsp; Exploitability</h3>
+  <p>E is the product of Attack Origin (AO), Attack Cost (AC), and Attack Complexity (AX).</p>
+  <table class="grid keep">
+    <thead><tr><th>Metric</th><th>Value</th><th>Numeric</th></tr></thead>
+    <tbody>
+      <tr><td>Attack Origin (AO)</td><td>Arbitrary (AO:A) / Specific (AO:S)</td><td>1 / 0.2</td></tr>
+      <tr><td>Attack Cost (AC)</td><td>Low / Medium / High</td><td>1 / 0.67 / 0.33</td></tr>
+      <tr><td>Attack Complexity (AX)</td><td>Low / Medium / High</td><td>1 / 0.67 / 0.33</td></tr>
+    </tbody>
+  </table>
+  <p>AO:A means any account can attempt the call. AO:S means a specific account must be compromised. AC is cost relative to one transaction on the target chain. AX is conditions beyond the attacker.</p>
+
+  <h3>2.2 &nbsp; Impact</h3>
+  <p>
+    Confidentiality (C), Integrity (I), Availability (A), Deposit (D), and Yield (Y).
+    Integrity and Availability exclude impact already counted under Deposit or Yield.
+  </p>
+  <table class="grid keep">
+    <thead><tr><th></th><th>None</th><th>Low</th><th>Medium</th><th>High</th><th>Critical</th></tr></thead>
+    <tbody>
+      <tr><td>C / I / A / D / Y</td><td>0</td><td>0.25</td><td>0.5</td><td>0.75</td><td>1</td></tr>
+    </tbody>
+  </table>
+  <p class="mono">I = max(mI) + (sum(mI) - max(mI)) / 4</p>
+
+  <h3>2.3 &nbsp; Severity coefficient</h3>
+  <table class="grid keep">
+    <thead><tr><th>Coefficient</th><th>Value</th><th>Numeric</th></tr></thead>
+    <tbody>
+      <tr><td>Reversibility (R)</td><td>None / Partial / Full</td><td>1 / 0.5 / 0.25</td></tr>
+      <tr><td>Scope (S)</td><td>Changed / Unchanged</td><td>1.25 / 1</td></tr>
+    </tbody>
+  </table>
+  <p class="mono">C = R * S</p>
+  <table class="grid keep">
+    <thead><tr><th>Band</th><th>Score</th></tr></thead>
+    <tbody>
+      <tr><td>Critical</td><td>9.0 - 10.0</td></tr>
+      <tr><td>High</td><td>7.0 - 8.9</td></tr>
+      <tr><td>Medium</td><td>4.5 - 6.9</td></tr>
+      <tr><td>Low</td><td>2.0 - 4.4</td></tr>
+      <tr><td>Informational</td><td>0.0 - 1.9</td></tr>
+    </tbody>
+  </table>
+  <p>
+    HACK-01 and HACK-02 set I:H because geth rejects EELS-built Amsterdam
+    blocks (and a geth builder seals a list EELS rejects). HACK-01 is a CL
+    withdrawal to a post-execution predeploy. HACK-02 is two system calls
+    at n+1 that touch the same slot; EEST substitutes predeploy code to
+    force that overlap. HACK-03 sets A:L because a 40.5 MiB decode then
+    reject did not stall the test machine. HACK-04 and HACK-05 set all
+    impact None: validators still reject an oversized built list, and
+    <code>Hash()</code> fails closed on encode error.
+  </p>
+
+  <h3>2.4 &nbsp; Scope</h3>
+  <p>Code repositories:</p>
+  <p><strong>1. go-ethereum</strong></p>
+  <ul>
+    <li>Repository: ethereum/go-ethereum <code>master</code>.</li>
+    <li>Commit ID: <code>5b5c9d06810f8dfcc092e8d1c35b34c11fa9b8fe</code></li>
+  </ul>
+  <p>Reference pins (not geth findings against these trees):</p>
+  <ul>
+    <li>EIP-7928 text: <code>ethereum/EIPs</code> file commit <code>d2a64c2d4cc44f2f507577d0ebfb110dcc21d358</code></li>
+    <li>EELS <code>forks/amsterdam</code> <code>d4c28bfe7aa35e91ee0cd50febd316eb90d92a37</code></li>
+    <li>Engine API <code>ethereum/execution-apis</code> <code>465d1b98d43e94ff3d57e904fd7d4bea7f6b804c</code></li>
+  </ul>
+  <p>Files in scope:</p>
+  <ul>
+    <li><code>core/types/bal/bal.go</code>, <code>bal_encoding.go</code>, <code>bal_lookup.go</code></li>
+    <li><code>core/state/statedb.go</code> (Amsterdam recording), <code>statedb_eip_7928.go</code></li>
+    <li><code>core/state_processor.go</code>, <code>state_processor_parallel.go</code>, <code>block_validator.go</code></li>
+    <li><code>consensus/beacon/consensus.go</code></li>
+    <li><code>eth/catalyst/api.go</code>, <code>beacon/engine/types.go</code></li>
+    <li><code>eth/protocols/eth/handler.go</code>, <code>protocol.go</code></li>
+    <li><code>core/vm/gas_table.go</code> <code>gasSStore8037And8038</code>, <code>operations_acl.go</code> CALL 8038</li>
+    <li><code>params/protocol_params.go</code> <code>BALItemCost</code></li>
+  </ul>
+  <p>Out of scope:</p>
+  <ul>
+    <li>Spec-only EIP-7928 findings (separate assessment of the EIP text).</li>
+    <li>snap/2 beyond BAL apply, GraphQL field wiring, Clique/ethash.</li>
+    <li>Co-scheduled Amsterdam EIPs except BAL inclusion (gas-before-access, 8282 predeploys).</li>
+    <li>Code after the pinned commit.</li>
+    <li>Third-party libraries except the Go module graph used to build this pin.</li>
+  </ul>
+
+  <h2>3 &nbsp; Findings overview</h2>
+  <table class="grid keep">
+    <thead><tr><th>Critical</th><th>High</th><th>Medium</th><th>Low</th><th>Informational</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">0</td>
+        <td class="num">2</td>
+        <td class="num">0</td>
+        <td class="num">1</td>
+        <td class="num">2</td>
+      </tr>
+    </tbody>
+  </table>
+  <table class="grid">
+    <thead><tr><th>Security analysis</th><th>Risk level</th><th>Remediation</th></tr></thead>
+    <tbody>
+      <tr><td>(HACK-01) POST-EXECUTION SYSTEM CALLS RUN BEFORE WITHDRAWALS AT INDEX N+1</td><td>High (7.5)</td><td>PENDING</td></tr>
+      <tr><td>(HACK-02) MERGE LAST-WRITE-WINS SAME-INDEX POST-EXECUTION WRITES</td><td>High (7.5)</td><td>PENDING</td></tr>
+      <tr><td>(HACK-03) DECODERLP ALLOCATES THE FULL LIST BEFORE VALIDATESIZE</td><td>Low (2.5)</td><td>PENDING</td></tr>
+      <tr><td>(HACK-04) ASSEMBLEBLOCK WRITES THE BAL HASH WITHOUT VALIDATESIZE</td><td>Informational (0.0)</td><td>PENDING</td></tr>
+      <tr><td>(HACK-05) HASH RETURNS THE ZERO HASH WHEN ENCODERLP FAILS</td><td>Informational (0.0)</td><td>PENDING</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4 &nbsp; Findings</h2>
+
+<article class="finding" id="HACK-01">
+  <div class="finding-head">
+    <h3 class="finding-id">4.1 (HACK-01) POST-EXECUTION SYSTEM CALLS RUN BEFORE WITHDRAWALS AT INDEX N+1</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag high">High (7.5)</span><span class="finding-tag">H-01</span><span class="finding-tag">Consensus / n+1 order</span><span class="finding-tag">PENDING</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>EIP-7928 F-04 and EELS <code>apply_body</code> set <code>block_access_index = len(txs)+1</code>, process EIP-4895 withdrawals, then run the 7002, 7251, and 8282 system calls. Recipients are recorded with their final balance after that index's work (7928-60).</p>
+  <p><code>StateProcessor.Process</code> calls <code>PostExecution</code> (those four system calls) then <code>Engine().Finalize</code>, still at <code>len(txs)+1</code>. <code>Beacon.Finalize</code> <code>AddBalance</code>s each withdrawal and writes <code>BalanceChange</code> / <code>AccountRead</code> into the already-merged list. A TODO at line 150 says to fold Finalize into PostExecution.</p>
+  <p>When a withdrawal credits a 7002/7251/8282 predeploy that then forwards <code>SELFBALANCE</code> in its dequeue call, EELS nets to the post-forward balance and geth records the post-withdrawal balance. The rebuilt BAL hash diverges. A geth builder seals the geth list; an EELS-conformant validator rejects it. The reverse also holds. Actor is the CL withdrawal recipient list. BVSS: AO:A/AC:L/AX:L/C:N/I:H/A:N/D:N/Y:N/R:N/S:U (7.5).</p>
+  <div class="kicker">Code location</div>
+  <p class="loc">Listing 1: core/state_processor.go (Lines 138-151)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">138</td><td class="src">	// The receipt trie is complete, let the pipeline finish it off while the</td></tr><tr><td class="ln">139</td><td class="src">	// block is wrapped up.</td></tr><tr><td class="ln">140</td><td class="src">	pipeline.close()</td></tr><tr><td class="ln">141</td><td class="src">	requests, bal, err := PostExecution(ctx, config, block.Number(), block.Time(), allLogs, evm, uint32(len(block.Transactions())+1))</td></tr><tr><td class="ln">142</td><td class="src">	if err != nil {</td></tr><tr><td class="ln">143</td><td class="src">		return nil, err</td></tr><tr><td class="ln">144</td><td class="src">	}</td></tr><tr><td class="ln">145</td><td class="src">	blockAccessList.Merge(bal)</td></tr><tr><td class="ln">146</td><td class="src"></td></tr><tr><td class="ln">147</td><td class="src">	// Finalize the block, applying any consensus engine specific extras</td></tr><tr><td class="ln">148</td><td class="src">	// (e.g. block rewards).</td></tr><tr><td class="ln">149</td><td class="src">	//</td></tr><tr><td class="ln">150</td><td class="src">	// TODO(rjl493456442) integrate it into the PostExecution.</td></tr><tr><td class="ln">151</td><td class="src">	p.chain.Engine().Finalize(p.chain, header, tracingStateDB, block.Body(), uint32(len(block.Transactions())+1), blockAccessList)</td></tr></tbody></table></div>
+  <p class="loc">Listing 2: consensus/beacon/consensus.go (Lines 345-372)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">345</td><td class="src">// Finalize implements consensus.Engine and processes withdrawals on top.</td></tr><tr><td class="ln">346</td><td class="src">func (beacon *Beacon) Finalize(chain consensus.ChainHeaderReader, header *types.Header, state vm.StateDB, body *types.Body, blockAccessIndex uint32, bal *bal.ConstructionBlockAccessList) {</td></tr><tr><td class="ln">347</td><td class="src">	if !beacon.IsPoSHeader(header) {</td></tr><tr><td class="ln">348</td><td class="src">		beacon.ethone.Finalize(chain, header, state, body, blockAccessIndex, bal)</td></tr><tr><td class="ln">349</td><td class="src">		return</td></tr><tr><td class="ln">350</td><td class="src">	}</td></tr><tr><td class="ln">351</td><td class="src">	// Withdrawals processing.</td></tr><tr><td class="ln">352</td><td class="src">	for _, w := range body.Withdrawals {</td></tr><tr><td class="ln">353</td><td class="src">		// Convert amount from gwei to wei.</td></tr><tr><td class="ln">354</td><td class="src">		amount := new(uint256.Int).SetUint64(w.Amount)</td></tr><tr><td class="ln">355</td><td class="src">		amount = amount.Mul(amount, uint256.NewInt(params.GWei))</td></tr><tr><td class="ln">356</td><td class="src">		prev := state.AddBalance(w.Address, amount, tracing.BalanceIncreaseWithdrawal)</td></tr><tr><td class="ln">357</td><td class="src"></td></tr><tr><td class="ln">358</td><td class="src">		// Populate the block-level accessList if Amsterdam is enabled</td></tr><tr><td class="ln">359</td><td class="src">		if chain.Config().IsAmsterdam(header.Number, header.Time) {</td></tr><tr><td class="ln">360</td><td class="src">			if w.Amount == 0 {</td></tr><tr><td class="ln">361</td><td class="src">				// Zero amount withdrawal, account is accessed potential</td></tr><tr><td class="ln">362</td><td class="src">				// without state changes.</td></tr><tr><td class="ln">363</td><td class="src">				bal.AccountRead(w.Address)</td></tr><tr><td class="ln">364</td><td class="src">			} else {</td></tr><tr><td class="ln">365</td><td class="src">				// Non-zero amount withdrawal, account is accessed with</td></tr><tr><td class="ln">366</td><td class="src">				// a balance change.</td></tr><tr><td class="ln">367</td><td class="src">				bal.BalanceChange(blockAccessIndex, w.Address, new(uint256.Int).Add(&amp;prev, amount))</td></tr><tr><td class="ln">368</td><td class="src">			}</td></tr><tr><td class="ln">369</td><td class="src">		}</td></tr><tr><td class="ln">370</td><td class="src">	}</td></tr><tr><td class="ln">371</td><td class="src">	// No block reward which is issued by consensus layer instead.</td></tr><tr><td class="ln">372</td><td class="src">}</td></tr></tbody></table></div>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>Fill EEST <code>test_bal_withdrawals_and_dequeues_net_balance_at_last_index</code> from execution-specs <code>d4c28bfe7</code> (1 gwei withdrawal to each post-execution predeploy; predeploy code forwards all or half of <code>SELFBALANCE</code>).</li>
+    <li>Run <code>geth-evm --verbosity 0 blocktest</code> 1.17.6-unstable-<code>5b5c9d06</code> on the filled JSON.</li>
+    <li><code>forward_all</code>: insertion fails <code>access list hash mismatch</code>, local <code>6defd017ed3e31cdd84eb9a6a040adc0f7655de4760c57cc6ef8e86ef4313a09</code>, remote <code>2c6102f38e8cf289ed058e25481e6cc8c1167b573c740e97134f61dfad8392b7</code>.</li>
+    <li><code>forward_half</code>: local <code>4f10ea221de548fe431b2a66fa34119ae6f191f29208516571e42f590e54d63e</code>, remote <code>04e2c676dac61dbfaa50c80cc37a38838f6dbcd27530042e4d9e08176c3a283d</code>.</li>
+    <li>Same binary on 208 filled files: 1207 pass, 3 fail. The third fail is HACK-02. Logs: <code>audits/geth-eip-7928/audit/vectors/vultr-run/SUMMARY.txt</code>.</li>
+  </ol>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:H/A:N/D:N/Y:N/R:N/S:U (7.5)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Match <code>apply_body</code>: withdrawals, then the four request system calls, one construction list for the index. Fold <code>Finalize</code> into <code>PostExecution</code> as the TODO at <code>state_processor.go:150</code> already names, with Finalize first. Re-run <code>test_bal_withdrawals_and_dequeues_net_balance_at_last_index</code>.</p>
+  <div class="kicker">References</div>
+  <p>EELS <code>src/ethereum/forks/amsterdam/fork.py:835-845</code>. EEST <code>test_block_access_lists_cross_index.py</code> (withdrawals and dequeues). EIP-7928 F-04, 7928-58, 7928-60.</p>
+</article>
+
+<article class="finding" id="HACK-02">
+  <div class="finding-head">
+    <h3 class="finding-id">4.2 (HACK-02) MERGE LAST-WRITE-WINS SAME-INDEX POST-EXECUTION WRITES</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag high">High (7.5)</span><span class="finding-tag">H-02</span><span class="finding-tag">State netting</span><span class="finding-tag">PENDING</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>EIP-7928-45: implementations MUST compare each write against the storage value as of immediately before the current <code>block_access_index</code>. Index n+1 holds several post-execution system calls. EELS keeps one builder for that index and nets all of them against the start of the index.</p>
+  <p><code>processRequestsSystemCall</code> <code>Prepare</code>s a fresh <code>stateAccessList</code> per call, <code>Call</code>s, <code>Finalise</code>s, and <code>Merge</code>s into the block list. <code>Merge</code> on a colliding <code>(slot, txIdx)</code> keeps <code>other</code>'s value. <code>finalise</code> only sees dirtiness inside the current call, so a slot written then restored across two calls at n+1 is encoded as a write of the last post-value. EEST expects that slot in <code>storage_reads</code>.</p>
+  <p>A geth builder produces a different BAL hash than EELS for the same txs. Validators split. The EEST fixture substitutes 7002/7251 bytecode so both calls run the same body. Default production layouts were not shown to collide on one slot; the construction path is still last-write-wins on every Amsterdam block. BVSS: AO:A/AC:L/AX:L/C:N/I:H/A:N/D:N/Y:N/R:N/S:U (7.5).</p>
+  <div class="kicker">Code location</div>
+  <p class="loc">Listing 3: core/state_processor.go (Lines 436-467)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">436</td><td class="src">func processRequestsSystemCall(requests *[][]byte, rules params.Rules, evm *vm.EVM, requestType byte, addr common.Address, blockAccessIndex uint32, blockAccessList *bal.ConstructionBlockAccessList) error {</td></tr><tr><td class="ln">437</td><td class="src">	if evm.StateDB.GetCodeSize(addr) == 0 {</td></tr><tr><td class="ln">438</td><td class="src">		return fmt.Errorf(&quot;empty system contract: no code at %v&quot;, addr)</td></tr><tr><td class="ln">439</td><td class="src">	}</td></tr><tr><td class="ln">440</td><td class="src">	if tracer := evm.Config.Tracer; tracer != nil {</td></tr><tr><td class="ln">441</td><td class="src">		onSystemCallStart(tracer, evm.GetVMContext())</td></tr><tr><td class="ln">442</td><td class="src">		if tracer.OnSystemCallEnd != nil {</td></tr><tr><td class="ln">443</td><td class="src">			defer tracer.OnSystemCallEnd()</td></tr><tr><td class="ln">444</td><td class="src">		}</td></tr><tr><td class="ln">445</td><td class="src">	}</td></tr><tr><td class="ln">446</td><td class="src">	gasLimit, gasBudget := systemCallGasBudget(evm)</td></tr><tr><td class="ln">447</td><td class="src">	msg := &amp;Message{</td></tr><tr><td class="ln">448</td><td class="src">		From:      params.SystemAddress,</td></tr><tr><td class="ln">449</td><td class="src">		GasLimit:  gasLimit,</td></tr><tr><td class="ln">450</td><td class="src">		GasPrice:  uint256.NewInt(0),</td></tr><tr><td class="ln">451</td><td class="src">		GasFeeCap: uint256.NewInt(0),</td></tr><tr><td class="ln">452</td><td class="src">		GasTipCap: uint256.NewInt(0),</td></tr><tr><td class="ln">453</td><td class="src">		To:        &amp;addr,</td></tr><tr><td class="ln">454</td><td class="src">	}</td></tr><tr><td class="ln">455</td><td class="src">	evm.SetTxContext(NewEVMTxContext(msg))</td></tr><tr><td class="ln">456</td><td class="src">	evm.StateDB.Prepare(evm.GetRules(), common.Address{}, common.Address{}, nil, nil, nil)</td></tr><tr><td class="ln">457</td><td class="src">	evm.StateDB.SetTxContext(common.Hash{}, 0, blockAccessIndex)</td></tr><tr><td class="ln">458</td><td class="src">	evm.StateDB.AddAddressToAccessList(addr)</td></tr><tr><td class="ln">459</td><td class="src">	ret, _, err := evm.Call(msg.From, *msg.To, msg.Data, gasBudget, common.U2560)</td></tr><tr><td class="ln">460</td><td class="src">	if evm.StateDB.AccessEvents() != nil {</td></tr><tr><td class="ln">461</td><td class="src">		evm.StateDB.AccessEvents().Merge(evm.AccessEvents)</td></tr><tr><td class="ln">462</td><td class="src">	}</td></tr><tr><td class="ln">463</td><td class="src">	bal := evm.StateDB.Finalise(evm.GetRules())</td></tr><tr><td class="ln">464</td><td class="src">	if err != nil {</td></tr><tr><td class="ln">465</td><td class="src">		return fmt.Errorf(&quot;system call failed to execute: %v&quot;, err)</td></tr><tr><td class="ln">466</td><td class="src">	}</td></tr><tr><td class="ln">467</td><td class="src">	blockAccessList.Merge(bal)</td></tr></tbody></table></div>
+  <p class="loc">Listing 4: core/types/bal/bal.go (Lines 158-194)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">158</td><td class="src">func (b *ConstructionBlockAccessList) Merge(other *ConstructionBlockAccessList) {</td></tr><tr><td class="ln">159</td><td class="src">	if other == nil {</td></tr><tr><td class="ln">160</td><td class="src">		return</td></tr><tr><td class="ln">161</td><td class="src">	}</td></tr><tr><td class="ln">162</td><td class="src">	for addr, otherAcc := range other.Accounts {</td></tr><tr><td class="ln">163</td><td class="src">		acc, ok := b.Accounts[addr]</td></tr><tr><td class="ln">164</td><td class="src">		if !ok {</td></tr><tr><td class="ln">165</td><td class="src">			b.Accounts[addr] = otherAcc</td></tr><tr><td class="ln">166</td><td class="src">			continue</td></tr><tr><td class="ln">167</td><td class="src">		}</td></tr><tr><td class="ln">168</td><td class="src">		for key, writes := range otherAcc.StorageWrites {</td></tr><tr><td class="ln">169</td><td class="src">			existing, ok := acc.StorageWrites[key]</td></tr><tr><td class="ln">170</td><td class="src">			if !ok {</td></tr><tr><td class="ln">171</td><td class="src">				acc.StorageWrites[key] = writes</td></tr><tr><td class="ln">172</td><td class="src">			} else {</td></tr><tr><td class="ln">173</td><td class="src">				for txIdx, value := range writes {</td></tr><tr><td class="ln">174</td><td class="src">					existing[txIdx] = value</td></tr><tr><td class="ln">175</td><td class="src">				}</td></tr><tr><td class="ln">176</td><td class="src">			}</td></tr><tr><td class="ln">177</td><td class="src">			delete(acc.StorageReads, key)</td></tr><tr><td class="ln">178</td><td class="src">		}</td></tr><tr><td class="ln">179</td><td class="src">		for key := range otherAcc.StorageReads {</td></tr><tr><td class="ln">180</td><td class="src">			if _, ok := acc.StorageWrites[key]; ok {</td></tr><tr><td class="ln">181</td><td class="src">				continue</td></tr><tr><td class="ln">182</td><td class="src">			}</td></tr><tr><td class="ln">183</td><td class="src">			acc.StorageReads[key] = struct{}{}</td></tr><tr><td class="ln">184</td><td class="src">		}</td></tr><tr><td class="ln">185</td><td class="src">		for txIdx, balance := range otherAcc.BalanceChanges {</td></tr><tr><td class="ln">186</td><td class="src">			acc.BalanceChanges[txIdx] = balance</td></tr><tr><td class="ln">187</td><td class="src">		}</td></tr><tr><td class="ln">188</td><td class="src">		for txIdx, nonce := range otherAcc.NonceChanges {</td></tr><tr><td class="ln">189</td><td class="src">			acc.NonceChanges[txIdx] = nonce</td></tr><tr><td class="ln">190</td><td class="src">		}</td></tr><tr><td class="ln">191</td><td class="src">		for txIdx, code := range otherAcc.CodeChange {</td></tr><tr><td class="ln">192</td><td class="src">			acc.CodeChange[txIdx] = code</td></tr><tr><td class="ln">193</td><td class="src">		}</td></tr><tr><td class="ln">194</td><td class="src">	}</td></tr></tbody></table></div>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>Fill EEST <code>test_bal_post_execution_calls_net_storage_at_last_index</code> (no withdrawals; 7002 code invokes the consolidation body, then 7251 runs it again; toggle slot 1 returns to 0).</li>
+    <li>Run <code>geth-evm --verbosity 0 blocktest</code> at <code>5b5c9d06</code>.</li>
+    <li>Result: <code>access list hash mismatch</code>, local <code>e93e85d2e4de176bb4f4d689786bfd3f490a4ad08786c1f76dbe2477c5efcff8</code>, remote <code>1a51f556bbddb9252f36300cbe8c5f2da2270cdf261dba75205655d63e4e4dec</code>.</li>
+    <li>Same batch: 1207 other cases pass. This fixture is one of the three fails (the other two are HACK-01).</li>
+  </ol>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:H/A:N/D:N/Y:N/R:N/S:U (7.5)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Build one construction list for the whole of index n+1. Do not <code>Prepare</code> a fresh list per system call. After Merge, drop writes whose post-value equals the value at the start of the index. Re-run <code>test_bal_post_execution_calls_net_storage_at_last_index</code>.</p>
+  <div class="kicker">References</div>
+  <p>EIP-7928-45. EELS <code>fork.py:835-845</code>. SPEC-02 in the sibling EIP-text assessment (netting defined per transaction while indices 0 and n+1 hold several calls).</p>
+</article>
+
+<article class="finding" id="HACK-03">
+  <div class="finding-head">
+    <h3 class="finding-id">4.3 (HACK-03) DECODERLP ALLOCATES THE FULL LIST BEFORE VALIDATESIZE</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag low">Low (2.5)</span><span class="finding-tag">L-01</span><span class="finding-tag">Decode / DoS</span><span class="finding-tag">PENDING</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>EIP-7928 constrains item count by <code>block_gas_limit / ITEM_COST</code> (2000). Geth enforces that in <code>ValidateSize</code> after the list is in memory.</p>
+  <p><code>BlockAccessList.DecodeRLP</code> loops <code>MoreDataInList</code> and <code>append</code>s with no item or byte cap. Engine <code>attachAccessList</code> is <code>rlp.DecodeBytes</code> then <code>WithAccessListUnsafe</code>. <code>ValidateBody</code> size-bounds the attached list after that decode. eth/71 is separately capped at 1024 lists / 2 MiB.</p>
+  <p>A CL can attach an oversized BAL to <code>engine_newPayloadV5</code>. The EL inflates it, then rejects. Measured on this pin, empty accounts only, <code>gasLimit=30_000_000</code> (bound 15000): 1.5e6 accounts = 40.5 MiB RLP, heapDelta ~19 MiB, then reject. No stall on that machine. BVSS: AO:A/AC:L/AX:L/C:N/I:N/A:L/D:N/Y:N/R:N/S:U (2.5).</p>
+  <div class="kicker">Code location</div>
+  <p class="loc">Listing 5: core/types/bal/bal_encoding.go (Lines 59-76)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">59</td><td class="src">// DecodeRLP implements rlp.Decoder.</td></tr><tr><td class="ln">60</td><td class="src">func (e *BlockAccessList) DecodeRLP(s *rlp.Stream) error {</td></tr><tr><td class="ln">61</td><td class="src">	if _, err := s.List(); err != nil {</td></tr><tr><td class="ln">62</td><td class="src">		return err</td></tr><tr><td class="ln">63</td><td class="src">	}</td></tr><tr><td class="ln">64</td><td class="src">	var list BlockAccessList</td></tr><tr><td class="ln">65</td><td class="src">	for s.MoreDataInList() {</td></tr><tr><td class="ln">66</td><td class="src">		var a AccountAccess</td></tr><tr><td class="ln">67</td><td class="src">		if err := a.DecodeRLP(s); err != nil {</td></tr><tr><td class="ln">68</td><td class="src">			return err</td></tr><tr><td class="ln">69</td><td class="src">		}</td></tr><tr><td class="ln">70</td><td class="src">		list = append(list, a)</td></tr><tr><td class="ln">71</td><td class="src">	}</td></tr><tr><td class="ln">72</td><td class="src">	if err := s.ListEnd(); err != nil {</td></tr><tr><td class="ln">73</td><td class="src">		return err</td></tr><tr><td class="ln">74</td><td class="src">	}</td></tr><tr><td class="ln">75</td><td class="src">	*e = list</td></tr><tr><td class="ln">76</td><td class="src">	return nil</td></tr></tbody></table></div>
+  <p class="loc">Listing 6: beacon/engine/types.go (Lines 385-401)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">385</td><td class="src">// attachAccessList decodes the block access list carried by the executable data</td></tr><tr><td class="ln">386</td><td class="src">// and attaches it to the block. Payloads without an access list are returned</td></tr><tr><td class="ln">387</td><td class="src">// unchanged.</td></tr><tr><td class="ln">388</td><td class="src">//</td></tr><tr><td class="ln">389</td><td class="src">// A present but empty access list field is not a valid RLP encoding (an empty</td></tr><tr><td class="ln">390</td><td class="src">// list encodes as 0xc0) and is rejected like any other undecodable payload:</td></tr><tr><td class="ln">391</td><td class="src">// the engine API requires such payloads to be answered with the INVALID status</td></tr><tr><td class="ln">392</td><td class="src">// rather than an invalid params error.</td></tr><tr><td class="ln">393</td><td class="src">func attachAccessList(block *types.Block, data ExecutableData) (*types.Block, error) {</td></tr><tr><td class="ln">394</td><td class="src">	if data.BlockAccessList == nil {</td></tr><tr><td class="ln">395</td><td class="src">		return block, nil</td></tr><tr><td class="ln">396</td><td class="src">	}</td></tr><tr><td class="ln">397</td><td class="src">	var accessList bal.BlockAccessList</td></tr><tr><td class="ln">398</td><td class="src">	if err := rlp.DecodeBytes(data.BlockAccessList, &amp;accessList); err != nil {</td></tr><tr><td class="ln">399</td><td class="src">		return nil, fmt.Errorf(&quot;failed to decode BAL: %w&quot;, err)</td></tr><tr><td class="ln">400</td><td class="src">	}</td></tr><tr><td class="ln">401</td><td class="src">	return block.WithAccessListUnsafe(&amp;accessList), nil</td></tr></tbody></table></div>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:N/A:L/D:N/Y:N/R:N/S:U (2.5)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Reject in <code>attachAccessList</code> (or <code>DecodeRLP</code> with a caller-supplied cap) when encoded length or <code>len(list)</code> exceeds <code>gasLimit / BALItemCost</code>, before allocating per-account objects. Keep <code>ValidateSize</code> as the consensus check.</p>
+</article>
+
+<article class="finding" id="HACK-04">
+  <div class="finding-head">
+    <h3 class="finding-id">4.4 (HACK-04) ASSEMBLEBLOCK WRITES THE BAL HASH WITHOUT VALIDATESIZE</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag info">Informational (0.0)</span><span class="finding-tag">I-01</span><span class="finding-tag">Builder path</span><span class="finding-tag">PENDING</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>The producer must emit a BAL that validators will accept under the size constraint.</p>
+  <p><code>AssembleBlock</code> calls <code>ToEncodingObj</code>, <code>Hash()</code>, writes <code>header.BlockAccessListHash</code>, and attaches with <code>WithAccessListUnsafe</code>. Grep of this pin: <code>ValidateSize</code> is only referenced from <code>Validate</code> and tests. No call from <code>miner/</code>.</p>
+  <p><code>getPayload</code> can return a BAL that fails the size bound. Import then rejects the same node's block. No chain split. BVSS: AO:A/AC:L/AX:L/C:N/I:N/A:N/D:N/Y:N/R:N/S:U (0.0).</p>
+  <div class="kicker">Code location</div>
+  <p class="loc">Listing 7: core/state_processor.go (Lines 511-523)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">511</td><td class="src">func AssembleBlock(chain consensus.ChainHeaderReader, header *types.Header, state *state.StateDB, body *types.Body, receipts []*types.Receipt, blockAccessList *bal.ConstructionBlockAccessList) *types.Block {</td></tr><tr><td class="ln">512</td><td class="src">	// Assign the post-transition state root</td></tr><tr><td class="ln">513</td><td class="src">	rules := chain.Config().Rules(header.Number, header.Difficulty.Sign() == 0, header.Time)</td></tr><tr><td class="ln">514</td><td class="src">	header.Root = state.IntermediateRoot(rules)</td></tr><tr><td class="ln">515</td><td class="src"></td></tr><tr><td class="ln">516</td><td class="src">	if !rules.IsAmsterdam {</td></tr><tr><td class="ln">517</td><td class="src">		return types.NewBlock(header, body, receipts, trie.NewStackTrie(nil))</td></tr><tr><td class="ln">518</td><td class="src">	}</td></tr><tr><td class="ln">519</td><td class="src">	// Assign the BlockAccessListHash if Amsterdam has been enabled</td></tr><tr><td class="ln">520</td><td class="src">	bal := blockAccessList.ToEncodingObj()</td></tr><tr><td class="ln">521</td><td class="src">	balHash := bal.Hash()</td></tr><tr><td class="ln">522</td><td class="src">	header.BlockAccessListHash = &amp;balHash</td></tr><tr><td class="ln">523</td><td class="src">	return types.NewBlock(header, body, receipts, trie.NewStackTrie(nil)).WithAccessListUnsafe(bal)</td></tr></tbody></table></div>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:N/A:N/D:N/Y:N/R:N/S:U (0.0)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Call <code>Validate</code> (or <code>ValidateSize</code>) in <code>AssembleBlock</code> before writing the header hash, and fail the seal until the bound holds.</p>
+</article>
+
+<article class="finding" id="HACK-05">
+  <div class="finding-head">
+    <h3 class="finding-id">4.5 (HACK-05) HASH RETURNS THE ZERO HASH WHEN ENCODERLP FAILS</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag info">Informational (0.0)</span><span class="finding-tag">I-02</span><span class="finding-tag">Encoding</span><span class="finding-tag">PENDING</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p><code>BlockAccessList.Hash</code> is keccak of the RLP. That hash is compared to the header field.</p>
+  <p>On <code>EncodeRLP</code> error the function returns <code>common.Hash{}</code> (32 zero bytes). <code>EmptyBlockAccessListHash</code> is keccak of <code>0xc0</code>. Header compare then uses the zero hash. A non-zero header hash mismatches and the block is rejected.</p>
+  <p>No vector on this pin makes <code>EncodeRLP</code> fail on a constructed list. Fail closed for any real header hash. BVSS: AO:A/AC:L/AX:L/C:N/I:N/A:N/D:N/Y:N/R:N/S:U (0.0).</p>
+  <div class="kicker">Code location</div>
+  <p class="loc">Listing 8: core/types/bal/bal_encoding.go (Lines 122-131)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">122</td><td class="src">// Hash computes the keccak256 hash of the access list</td></tr><tr><td class="ln">123</td><td class="src">func (e *BlockAccessList) Hash() common.Hash {</td></tr><tr><td class="ln">124</td><td class="src">	var enc bytes.Buffer</td></tr><tr><td class="ln">125</td><td class="src">	if err := e.EncodeRLP(&amp;enc); err != nil {</td></tr><tr><td class="ln">126</td><td class="src">		// Errors here are related to BAL values exceeding maximum size defined</td></tr><tr><td class="ln">127</td><td class="src">		// by the spec. Return empty hash because these cases are not expected</td></tr><tr><td class="ln">128</td><td class="src">		// to be hit under reasonable conditions.</td></tr><tr><td class="ln">129</td><td class="src">		return common.Hash{}</td></tr><tr><td class="ln">130</td><td class="src">	}</td></tr><tr><td class="ln">131</td><td class="src">	return crypto.Keccak256Hash(enc.Bytes())</td></tr></tbody></table></div>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:N/A:N/D:N/Y:N/R:N/S:U (0.0)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Return <code>(common.Hash, error)</code> from <code>Hash()</code>, or fail the block on encode error. Do not treat the zero hash as a valid access-list hash.</p>
+</article>
+
+  <h2 id="ch5">5 &nbsp; Recommendations</h2>
+  <h3>High</h3>
+  <table class="grid recs">
+    <thead><tr><th>ID</th><th>Risk</th><th>Recommendation</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#HACK-01">HACK-01</a></td><td>High (7.5)</td><td>Run withdrawals, then the four request system calls, on one construction list at n+1.</td><td>PENDING</td></tr>
+      <tr><td><a href="#HACK-02">HACK-02</a></td><td>High (7.5)</td><td>Net same-index post-execution writes against the value at the start of the index. Stop Prepare-per-call.</td><td>PENDING</td></tr>
+    </tbody>
+  </table>
+  <h3>Low</h3>
+  <table class="grid recs">
+    <thead><tr><th>ID</th><th>Risk</th><th>Recommendation</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#HACK-03">HACK-03</a></td><td>Low (2.5)</td><td>Cap Engine BAL decode by encoded length or <code>gasLimit / BALItemCost</code> before inflating accounts.</td><td>PENDING</td></tr>
+    </tbody>
+  </table>
+  <h3>Informational</h3>
+  <table class="grid recs">
+    <thead><tr><th>ID</th><th>Risk</th><th>Recommendation</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#HACK-04">HACK-04</a></td><td>Informational (0.0)</td><td>Call <code>ValidateSize</code> in <code>AssembleBlock</code> before writing the header hash.</td><td>PENDING</td></tr>
+      <tr><td><a href="#HACK-05">HACK-05</a></td><td>Informational (0.0)</td><td>Fail <code>Hash()</code> on encode error instead of returning the zero hash.</td><td>PENDING</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="ch6">6 &nbsp; Fuzz testing</h2>
+  <p>
+    No Go fuzz harness (<code>go test -fuzz</code> or go-fuzz) was run on
+    <code>core/types/bal</code> or the Engine attach path. Differential
+    coverage was EEST <code>blocktest</code> (chapter 1.3): 1207 pass, 3 fail
+    (HACK-01, HACK-02). Decode amplification (HACK-03) was a counted alloc
+    vector, not a fuzzer.
+  </p>
+
+  <h2 id="ch7">7 &nbsp; Static analysis</h2>
+  <p>
+    <code>go vet</code> go1.26.1 on <code>./core/</code>,
+    <code>./core/types/bal/</code>, <code>./core/state/</code>,
+    <code>./eth/catalyst/</code>, <code>./consensus/beacon/</code>,
+    <code>./miner/</code>, and <code>./eth/protocols/eth/</code> reported
+    no issues. staticcheck was not on PATH and was not run.
+    <code>go test</code> results are in section 1.3 and
+    <code>audits/geth-eip-7928/audit/vectors/vultr-run/</code>.
+  </p>
+
+  <h2 id="ch8">8 &nbsp; Remediation record</h2>
+  <p>Report date 22 September 2026. No patch commit was reviewed. This assessment does not include a remediation review. All findings are PENDING in the pinned tree.</p>
+  <table class="grid">
+    <thead><tr><th>Date</th><th>IDs</th><th>Commit / statement</th><th>Independent confirm</th><th>Merge</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>09/22/2026</td>
+        <td>HACK-01 to HACK-05</td>
+        <td>PENDING. Tree unchanged relative to go-ethereum 5b5c9d06.</td>
+        <td>No</td>
+        <td>Open</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>Still open: HACK-01 through HACK-05.</p>
+
+  <h2 id="ch9">9 &nbsp; Exhibit B</h2>
+  <p>
+    Severity words for this Assessment Report, plus the as-is cap.
+    Services agreement terms apply when one exists.
+  </p>
+  <div class="caps">
+    <p>All services, the assessment report, work product, or other materials are provided "as is" and "as available" and with all faults and defects without warranty of any kind. To the maximum extent permitted under applicable law, Hackerbane disclaims all warranties, express, implied, or statutory, including merchantability, fitness for a particular purpose, title, and non-infringement. Hackerbane makes no warranty that the services or the report will meet any person's requirements, achieve any intended result, be secure, accurate, complete, free of harmful code, or error-free, or that any error can or will be corrected.</p>
+    <p>No third party is a beneficiary of this report. This report is not financial, tax, legal, or regulatory advice.</p>
+  </div>
+  <h3>Severity words used in the Report</h3>
+  <table class="grid keep">
+    <tbody>
+      <tr><th>Critical</th><td>Funds or a live consensus safety property on the scoped chain, exploitable with the access the threat model grants, now.</td></tr>
+      <tr><th>High</th><td>Serious, less immediate than critical. A client split or integrity break that needs a realistic precondition: a misconfigured genesis, a specific fork state, a second bug.</td></tr>
+      <tr><th>Medium</th><td>A broken primitive or assumption that does not have an exploit path on the pinned call graph. Fix before the next release.</td></tr>
+      <tr><th>Low</th><td>Defense in depth. No direct loss path today; removes a step from a future one.</td></tr>
+      <tr><th>Informational</th><td>An observation with no security impact as scoped. Hygiene, clarity, or a note for the next reviewer.</td></tr>
+    </tbody>
+  </table>
+
+<p>This client executes contracts written in Solidity. <a href="https://hackerbane.com/languages/solidity">Solidity smart contract audit</a>.</p>
+<div class="cover-foot" style="margin-top:24px">
+  <a href="https://hackerbane.com">hackerbane.com</a>
+  <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off-->
+  <span>HACK-AR-2026-GETH-EIP-7928</span>
+</div>
+
+</div>
+<aside class="hb-cta" aria-label="Request a security audit">
+  <p class="hb-cta-k">Work with Hackerbane</p>
+  <h2>Shipping security-critical software?</h2>
+  <p>Send the repository and target launch date for a written scope and fixed quote within two business days. Focused PR reviews start at $5,000; full audits start at $18,000.</p>
+  <div class="hb-cta-actions">
+    <a class="hb-cta-btn" href="https://hackerbane.com/request?from=report-geth-eip-7928">Request an audit</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/languages/go">Go security audits</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/downloads/hackerbane-security-and-confidentiality.pdf">Security &amp; Confidentiality Brief (PDF)</a>
+  </div>
+</aside>
+</body>
+</html>

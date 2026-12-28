@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ZeroDev Bastion security audit | Hackerbane</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <meta name="description" content="Security audit of the ZeroDev Bastion EIP-7702 session wallet. A spent factory budget can be refilled, and a caller-chosen chain id mints a second session.">
+  <link rel="canonical" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-zerodev-bastion.html">
+  <link rel="alternate" hreflang="en" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-zerodev-bastion.html">
+  <link rel="alternate" hreflang="x-default" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-zerodev-bastion.html">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Hackerbane">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="ZeroDev Bastion security audit | Hackerbane">
+  <meta property="og:description" content="Security audit of the ZeroDev Bastion EIP-7702 session wallet. A spent factory budget can be refilled, and a caller-chosen chain id mints a second session.">
+  <meta property="og:url" content="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-zerodev-bastion.html">
+  <meta property="og:image" content="https://hackerbane.com/og?title=ZeroDev%20Bastion%20security%20audit">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="ZeroDev Bastion security audit | Hackerbane">
+  <meta property="article:published_time" content="2026-09-16">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="ZeroDev Bastion security audit | Hackerbane">
+  <meta name="twitter:description" content="Security audit of the ZeroDev Bastion EIP-7702 session wallet. A spent factory budget can be refilled, and a caller-chosen chain id mints a second session.">
+  <meta name="twitter:image" content="https://hackerbane.com/og?title=ZeroDev%20Bastion%20security%20audit">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","name":"ZeroDev Bastion session wallet","headline":"ZeroDev Bastion session wallet","abstract":"Security audit of the ZeroDev Bastion EIP-7702 session wallet. A spent factory budget can be refilled, and a caller-chosen chain id mints a second session.","description":"Security audit of the ZeroDev Bastion EIP-7702 session wallet. A spent factory budget can be refilled, and a caller-chosen chain id mints a second session.","url":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-zerodev-bastion.html","datePublished":"2026-09-16","inLanguage":"en","author":{"@id":"https://hackerbane.com/#organization"},"publisher":{"@id":"https://hackerbane.com/#organization"},"mainEntityOfPage":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-zerodev-bastion.html"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://hackerbane.com"},{"@type":"ListItem","position":2,"name":"Audit reports","item":"https://hackerbane.com/reports"},{"@type":"ListItem","position":3,"name":"ZeroDev Bastion session wallet","item":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-zerodev-bastion.html"}]}</script>
+  <style id="hb-hire-css">
+    .hb-hire { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; font-size: 10.5pt; line-height: 1.4; text-align: center; background: #0c0e0d; color: #f3f4f1; padding: 12px 16px; }
+    .hb-hire a { color: #c9a45c; }
+    .hb-cta { max-width: 210mm; margin: 28px auto 0; padding: 22px 24px; background: #0c0e0d; color: #f3f4f1; border: 1px solid #2b2c29; border-top: 2px solid #d4b46a; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; }
+    .hb-cta-k { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 8pt; letter-spacing: 0.14em; text-transform: uppercase; color: #d4b46a; margin: 0 0 6px; }
+    .hb-cta h2 { margin: 0 0 8px; font-size: 15pt; font-weight: 600; color: #f3f4f1; border: 0; padding: 0; }
+    .hb-cta p { margin: 0 0 14px; font-size: 10pt; color: #c5c7c1; max-width: 64ch; }
+    .hb-cta-actions { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+    .hb-cta-btn { display: inline-block; background: #d4b46a; color: #050505 !important; font-weight: 600; font-size: 9.5pt; padding: 9px 16px; text-decoration: none; border-radius: 4px; }
+    .hb-cta-link { color: #d4b46a !important; font-size: 9.5pt; text-decoration: underline; }
+    @media print { .hb-hire, .hb-cta { display: none !important; } }
+  </style>
+  <style>
+    @font-face {
+      font-family: Manrope;
+      font-style: normal;
+      font-weight: 200 800;
+      font-display: swap;
+      src: url("/fonts/manrope-latin-wght.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-500.woff2") format("woff2");
+    }
+
+    :root {
+      --paper: #050505;
+      --ink: #f3f4f1;
+      --sheet: #f3f4f1;
+      --sheet-ink: #141714;
+      --rule: #3a3b38;
+      --brass: #d4b46a;
+      --proof: #7eb8a6;
+      --lake: #f2a3a3;
+      --vellum: #141414;
+      --muted: color-mix(in srgb, var(--sheet-ink) 56%, transparent);
+      --panel: color-mix(in srgb, var(--sheet-ink) 6%, var(--sheet));
+      --code: color-mix(in srgb, var(--sheet-ink) 8%, var(--sheet));
+    }
+
+    @page {
+      size: A4;
+      margin: 14mm 16mm 16mm 16mm;
+      background: var(--sheet);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--sheet);
+      color: var(--sheet-ink);
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10pt;
+      line-height: 1.48;
+      font-weight: 400;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    h1, h2, .wordmark, .finding-id, .cover-kicker {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .mono, .toc-num, .stat-label, .finding-tag, .kicker, .loc,
+    table.grid th, table.cover-meta th, .page-head, .cover-foot {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    .seal-css {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      flex: 0 0 52px;
+      border: 2px solid currentColor;
+      box-sizing: border-box;
+    }
+    .seal-css .stem {
+      position: absolute;
+      top: 8px;
+      width: 6px;
+      height: 30px;
+      background: currentColor;
+    }
+    .seal-css .stem.l { left: 10px; }
+    .seal-css .stem.r { right: 10px; }
+    .seal-css .bar {
+      position: absolute;
+      top: 24px;
+      left: 6px;
+      width: 36px;
+      height: 2px;
+      background: currentColor;
+    }
+    .seal-css .tick {
+      position: absolute;
+      top: 10px;
+      left: 18px;
+      width: 2px;
+      height: 15px;
+      background: var(--brass);
+    }
+
+    .lockup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .wordmark {
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+    }
+    .lockup-org {
+      margin-left: auto;
+      font-size: 13pt;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .cover {
+      margin: -12mm -16mm 0;
+      padding: 16mm 18mm 14mm;
+      background: var(--paper);
+      color: var(--ink);
+      --muted: color-mix(in srgb, var(--ink) 56%, transparent);
+      min-height: 265mm;
+      display: flex;
+      flex-direction: column;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .cover-kicker {
+      font-size: 8.5pt;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin: 18mm 0 10px;
+      color: var(--brass);
+    }
+
+    .cover h1 {
+      font-size: 30pt;
+      line-height: 1.08;
+      margin: 0 0 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .cover-lede {
+      max-width: 62ch;
+      font-size: 11.5pt;
+      line-height: 1.4;
+      margin: 0 0 22px;
+      color: color-mix(in srgb, var(--ink) 78%, transparent);
+    }
+
+    .cover code {
+      background: none;
+      padding: 0;
+      color: inherit;
+    }
+
+    .counts {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin: 0 0 22px;
+    }
+    .count {
+      background: var(--vellum);
+      border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      padding: 10px 8px 8px;
+      text-align: left;
+    }
+    .count .n {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 4px;
+      color: var(--ink);
+    }
+    .count .stat-label {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .count.muted { border-top: 3px solid var(--rule); }
+    .count.high { border-top: 3px solid var(--lake); }
+    .count.medium { border-top: 3px solid var(--brass); }
+    .count.low { border-top: 3px solid var(--proof); }
+    .count.proof { border-top: 3px solid var(--proof); }
+
+    .cover-meta {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .cover-meta th,
+    .cover-meta td {
+      text-align: left;
+      vertical-align: bottom;
+      padding: 9px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      font-weight: 400;
+      color: var(--ink);
+    }
+    .cover-meta th {
+      width: 44mm;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .cover-foot {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 8pt;
+      color: var(--muted);
+    }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0 0 10px;
+      font-size: 7.5pt;
+      color: var(--muted);
+    }
+    .page-head .left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mini-seal {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      flex: 0 0 14px;
+      border: 1px solid var(--sheet-ink);
+    }
+    .mini-seal .stem {
+      position: absolute;
+      top: 2px;
+      width: 2px;
+      height: 8px;
+      background: var(--sheet-ink);
+    }
+    .mini-seal .stem.l { left: 3px; }
+    .mini-seal .stem.r { right: 3px; }
+    .mini-seal .bar {
+      position: absolute;
+      top: 6px;
+      left: 2px;
+      width: 8px;
+      height: 1px;
+      background: var(--sheet-ink);
+    }
+    .hair {
+      height: 1px;
+      background: var(--rule);
+      border: 0;
+      margin: 0 0 14px;
+    }
+
+    h2 {
+      font-size: 15pt;
+      line-height: 1.2;
+      margin: 16px 0 8px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+    h3 {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10.5pt;
+      font-weight: 700;
+      margin: 12px 0 6px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+
+    p { margin: 0 0 8px; }
+    a { color: var(--sheet-ink); }
+    ul, ol { margin: 0 0 10px; padding-left: 1.2em; }
+    li { margin: 0 0 4px; }
+
+    .toc { list-style: none; margin: 0 0 16px; padding: 0; }
+    .toc li {
+      display: flex;
+      gap: 10px;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .toc-num { width: 14mm; font-size: 8pt; color: var(--muted); }
+
+    .callout {
+      background: var(--panel);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      page-break-inside: avoid;
+    }
+    .callout.proof { border-left: 3px solid var(--proof); }
+    .callout.brass { border-left: 3px solid var(--brass); }
+    .callout.lake { border-left: 3px solid var(--lake); }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .caps {
+      font-size: 8.6pt;
+      line-height: 1.42;
+      text-transform: uppercase;
+      background: var(--panel);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      border-left: 3px solid var(--brass);
+      padding: 12px 12px 10px;
+      margin: 8px 0 10px;
+    }
+    .caps p { margin: 0 0 8px; }
+    .caps p:last-child { margin: 0; }
+
+    table.grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 12px;
+      font-size: 9.5pt;
+    }
+    table.grid.keep { page-break-inside: avoid; }
+    table.grid th,
+    table.grid td {
+      border: 1px solid var(--rule);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+      font-weight: 400;
+      background: var(--sheet);
+    }
+    table.grid th {
+      background: var(--panel);
+      color: var(--muted);
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+    }
+
+    pre, code {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      letter-spacing: 0;
+    }
+    code {
+      font-size: 8.8pt;
+      background: var(--code);
+      padding: 0 3px;
+    }
+    pre {
+      background: var(--code);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      overflow-x: auto;
+      font-size: 8.2pt;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    pre code { background: none; padding: 0; }
+
+    .finding {
+      border: 1px solid var(--rule);
+      background: var(--sheet);
+      padding: 12px 14px 10px;
+      margin: 0 0 14px;
+      page-break-inside: avoid;
+    }
+    .finding-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: baseline;
+      margin: 0 0 6px;
+    }
+    .finding-id {
+      font-size: 13pt;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .finding-meta {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 0 0 8px;
+    }
+    .finding-tag {
+      font-size: 7.5pt;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--rule);
+      padding: 2px 7px;
+      color: var(--muted);
+    }
+    .finding-tag.info { color: var(--muted); }
+    .finding-tag.high { color: var(--sheet-ink); border-color: var(--lake); }
+    .finding-tag.medium { color: var(--brass); border-color: var(--brass); }
+    .finding-tag.low { color: var(--proof); border-color: var(--proof); }
+    .kicker {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    .loc {
+      font-size: 8pt;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+
+    .keep { page-break-inside: avoid; }
+    strong { font-weight: 700; }
+
+    .body-wrap {
+      margin: 0 auto;
+      padding: 12mm 16mm 16mm;
+      max-width: 210mm;
+      background: var(--sheet);
+    }
+
+    @media screen {
+      html, body {
+        background: var(--paper);
+        padding: 32px 16px 64px;
+      }
+      .body-wrap {
+        box-shadow: 0 28px 80px rgb(0 0 0 / 0.55);
+      }
+      .cover { min-height: 0; }
+    }
+
+    @media screen and (max-width: 767px) {
+      html, body { padding: 16px 12px 40px; }
+      .counts { grid-template-columns: repeat(2, 1fr); }
+      .cover { padding: 22px 18px 20px; margin: 0; }
+      .cover h1 { font-size: 22pt; }
+      .cover-meta th, .cover-meta td {
+        display: block;
+        width: auto;
+        border-bottom: 0;
+        padding: 4px 0;
+      }
+      .cover-meta tr {
+        display: block;
+        padding: 8px 0;
+        border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      }
+      .cover-foot { flex-direction: column; }
+      .lockup { flex-wrap: wrap; }
+      .finding-head { flex-direction: column; }
+    }
+
+    @media print {
+      html, body {
+        background: var(--sheet);
+        padding: 0;
+      }
+      .body-wrap {
+        box-shadow: none;
+        max-width: none;
+        padding: 0;
+      }
+      .cover { margin: 0; }
+    }
+  </style>
+</head>
+<body>
+<div class="hb-hire" role="navigation" aria-label="Related work and services"><a href="https://hackerbane.com/research/eip-7702-zerodev-bastion">How Bastion handles EIP-7702 sessions</a> <a href="https://hackerbane.com/smart-contract-audit">Smart contract audits</a> <a href="https://hackerbane.com/request">Request an audit</a></div>
+<div class="body-wrap">
+
+  <section class="cover">
+    <div class="lockup">
+      <div class="seal-css" aria-hidden="true">
+        <span class="stem l"></span>
+        <span class="stem r"></span>
+        <span class="bar"></span>
+        <span class="tick"></span>
+      </div>
+      <div class="wordmark">Hackerbane</div>
+      <div class="lockup-org">ZeroDev</div>
+    </div>
+
+    <div class="cover-kicker">Assessment Report</div>
+    <h1>ZeroDev Bastion<br>session wallet and factory</h1>
+    <p class="cover-lede">
+      Source review of <code>zerodevapp/bastion</code>
+      <code>0.0.0-beta</code>. The owner signs a 100-token
+      budget. On the code we read, that budget can be written
+      again after a spend, or left sitting after someone
+      overwrites the operator. A caller-chosen chain id also
+      opens a second 100-token session.
+    </p>
+
+    <div class="counts">
+      <div class="count muted"><span class="n">0</span><span class="stat-label">Critical</span></div>
+      <div class="count high"><span class="n">2</span><span class="stat-label">High</span></div>
+      <div class="count medium"><span class="n">1</span><span class="stat-label">Medium</span></div>
+      <div class="count low"><span class="n">2</span><span class="stat-label">Low</span></div>
+      <div class="count proof"><span class="n">2</span><span class="stat-label">Info</span></div>
+    </div>
+
+    <table class="cover-meta">
+      <tr><th>Document</th><td>HACK-AR-2026-ZERODEV-BASTION &nbsp;/&nbsp; security assessment, EIP-7702 session + factory</td></tr>
+      <tr><th>System</th><td>zerodevapp/bastion <code>master</code>: <code>Bastion.sol</code>, <code>BastionFactory.sol</code>, <code>types/Structs.sol</code></td></tr>
+      <tr><th>Review commit</th><td><code>fb1e67edf5b956a1fb2b56b1ea4faaad194d1ccc</code> (2025-08-20)</td></tr>
+      <tr><th>Upstream</th><td>PR 2 (hardening patch for B01 to B07)</td></tr>
+      <tr><th>Date</th><td>16 September 2026</td></tr>
+      <tr><th>Revision</th><td>R2, 5 October 2026. Renumbered from HB-AR-2026.10. No other changes.</td></tr>
+      <tr><th>Author</th><td>Hackerbane</td></tr>
+    </table>
+
+    <div class="cover-foot">
+      <a href="https://hackerbane.com">hackerbane.com</a>
+      <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off-->
+      <span>HACK-AR-2026-ZERODEV-BASTION</span>
+    </div>
+  </section>
+
+  <div class="page-head">
+    <span class="left">
+      <span class="mini-seal" aria-hidden="true"><span class="stem l"></span><span class="stem r"></span><span class="bar"></span></span>
+      Hackerbane · Assessment Report
+    </span>
+    <span>HACK-AR-2026-ZERODEV-BASTION</span>
+  </div>
+  <hr class="hair" />
+
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><span class="toc-num">1</span><span>Executive summary</span></li>
+    <li><span class="toc-num">2</span><span>Scope and method</span></li>
+    <li><span class="toc-num">3</span><span>Findings summary</span></li>
+    <li><span class="toc-num">4</span><span>HIGH-01 / B01: checkSig replay refills the budget</span></li>
+    <li><span class="toc-num">5</span><span>HIGH-02 / B02: second init spends the leftover row</span></li>
+    <li><span class="toc-num">6</span><span>MED-01 / B07: a second chain id mints a second session</span></li>
+    <li><span class="toc-num">7</span><span>LOW-01 / B04 and LOW-02 / B05</span></li>
+    <li><span class="toc-num">8</span><span>INFO-01 / B03 and INFO-02 / B06</span></li>
+    <li><span class="toc-num">9</span><span>Remediation record</span></li>
+    <li><span class="toc-num">10</span><span>Disclaimer</span></li>
+  </ol>
+
+  <h2>1 &nbsp; Executive summary</h2>
+  <p>
+    Bastion is a session wallet. If that phrase is new: the
+    owner of a normal Ethereum account (an EOA, an
+    externally owned account, the kind that holds a private
+    key) signs one permission. That permission names a
+    token, a number of tokens, and a second key called the
+    operator. The operator is then allowed to spend up to
+    that number from the owner, and to make calls as a
+    derived session account. The point is to let a dapp or a
+    bot do a limited amount of work without holding the
+    owner’s main key.
+  </p>
+  <p>
+    The session account is built on EIP-7702. EIP-7702 is
+    the Ethereum change that lets an ordinary address
+    temporarily run contract code. Bastion does not ask the
+    owner to type a special 7702 signature in a wallet
+    popup. The owner signs a familiar EIP-712 typed
+    message, an <code>Approval</code>. The factory recovers
+    who signed it, then uses the same signature numbers
+    <code>(v, r, s)</code> to compute the session address.
+    Two facts fall out of one signature: who granted the
+    spend, and which address will do the spending.
+  </p>
+  <p>
+    The factory then writes a second budget in its own
+    storage:
+  </p>
+<pre><code>allowance[signer][session][token] = approval.amount</code></pre>
+  <p>
+    That mapping is not the ERC-20 <code>approve</code> on
+    the token contract. An ERC-20 allowance is the number
+    the token itself will let a spender pull with
+    <code>transferFrom</code>. Apps often leave a large
+    ERC-20 approve on a factory. Bastion’s mapping is meant
+    to be the real cap: how many of the owner’s tokens this
+    session is still allowed to pull through
+    <code>consume</code>. When the operator later calls
+    <code>executeWithAllowance</code>, the session asks the
+    factory to debit that mapping and
+    <code>transferFrom</code> the owner, then runs a list of
+    calls as the session.
+  </p>
+  <p>
+    The in-repo test is how we decided what “allowed”
+    means. It signs <code>amount = 100</code>, then the
+    owner also does a normal ERC-20
+    <code>approve(factory, 5000)</code>. After two spends,
+    the factory mapping is supposed to read 90, then 80.
+    The README says those token allowances are limited and
+    strictly enforced. So 100 is the lifetime budget for
+    taking tokens out of the owner’s wallet through
+    <code>consume</code>. The 5000 is leftover slack on the
+    token contract. The official test leaves 4900 of it
+    unused.
+  </p>
+  <p>
+    A few more words before the bugs, because the rest of
+    the note uses them constantly.
+  </p>
+  <p>
+    A digest is the hash of the typed message the owner
+    signed. Recovering a digest with <code>(v, r, s)</code>
+    should produce exactly one signer. If the factory does
+    not remember that a digest was already used, anyone who
+    saw the signature can present it again.
+  </p>
+  <p>
+    A chain id is the number that names a network (1 for
+    Ethereum, and so on). EIP-7702 also treats
+    <code>0</code> as a wildcard. If the factory takes a
+    chain id as a free argument and does not put that
+    number in the signed digest, two different numbers can
+    produce two different session addresses from one
+    signature.
+  </p>
+  <p>
+    The EntryPoint is the ERC-4337 contract that accepts a
+    UserOp, a packaged account-abstraction transaction, and
+    asks the account to validate it. Bastion implements
+    <code>validateUserOp</code> so a bundler can run the
+    session that way. RIP-7212 is the precompile that
+    checks P256 signatures (the curve used by many passkeys
+    and secure elements). Bastion has a 64-byte operator
+    path that is meant to talk to that precompile.
+  </p>
+  <p>
+    The 20-byte operator can also make the session send
+    ETH or tokens that already live on the session address
+    itself, for example coins moved there by an earlier
+    <code>consume</code>. That is session custody. It does
+    not give the operator a second way to take more than
+    100 from the owner’s wallet. The README talks about a
+    leaked session key. If the operator leaks, pulls from
+    the owner should still stop at 100.
+  </p>
+  <p>
+    We found two High vulnerabilities that break that
+    story.
+  </p>
+  <p>
+    HIGH-01 (B01) is a refill. <code>checkSig</code> is
+    public and does not remember that a signature was
+    already used. After a spend, anyone who saw the
+    Approval calldata can call <code>checkSig</code> again
+    with the same <code>(v, r, s)</code>. The factory
+    budget jumps back to 100. The operator spends again.
+    They can repeat that until the owner’s 5000 ERC-20
+    approve is empty. The inverted test required that at
+    most 100 tokens leave the owner. 5000 left. If you
+    never call <code>checkSig</code> a second time, spend
+    stops at 100 and the next 1-token call reverts, so the
+    extra 4900 comes from replaying the signature, not
+    from <code>consume</code> by itself.
+  </p>
+  <p>
+    We did not call HIGH-01 Critical. A stranger can refill
+    the factory budget. They still cannot pull tokens from
+    the owner unless they are the current operator (or the
+    owner, or the EntryPoint). They also need that leftover
+    ERC-20 <code>approve(factory)</code>. The official test
+    has both of those conditions.
+  </p>
+  <p>
+    HIGH-02 (B02) is leftover factory budget after someone
+    re-initializes the session. <code>initialize</code> can
+    run more than once. A stranger takes the published
+    <code>(v, r, s)</code> and a new Approval (new salt,
+    their operator). Recovering the new digest yields some
+    other address, not an address they pick.
+    <code>initialize</code> overwrites the operator stored
+    on the session. The factory row
+    <code>allowance[originalOwner][session]</code> is not
+    cleared. The new operator then calls
+    <code>factory.consume(originalOwner, leftover)</code>
+    and transfers those tokens out. <code>consume</code>
+    looks up the budget by the <code>owner</code> argument
+    you pass in, not by whoever is currently stored as
+    owner on the session. If the leftover factory budget is
+    still 100, the owner’s wallet goes 10000 to 9900. If
+    they already spent 10 through the session, the leftover
+    budget is 90 and the owner goes 9990 to 9900.
+  </p>
+  <p>
+    That 90 or 100 is still sitting in the owner’s wallet,
+    waiting to be <code>transferFrom</code>’d. It is not
+    the tokens that were already moved onto the session
+    address by an earlier spend. Those already-moved tokens
+    are the session’s own balance. The current operator
+    could send them out anyway, so taking them is not this
+    finding.
+  </p>
+  <p>
+    MED-01 (B07) is Medium. The session address is computed
+    from the signature and a <code>_chainId</code> argument
+    that <code>checkSig</code> takes. That argument is not
+    part of the EIP-712 hash the owner signed. Passing the
+    current chain id produces one Ethereum address. Passing
+    <code>0</code> (the 7702 wildcard) produces a different
+    Ethereum address. They are two separate accounts, each
+    with its own Bastion storage and its own factory budget
+    row. Calling <code>checkSig</code> once with the live
+    chain id and once with <code>0</code> therefore writes
+    two rows of 100 against the same Approval. The signed
+    operator can spend both, so the owner loses 200 tokens
+    after signing 100. A stranger can create the second
+    address’s factory row. Only the signed operator can
+    spend it. Unlike HIGH-01, this does not loop until the
+    5000 ERC-20 approve is gone. It is a single extra 100.
+  </p>
+  <p>
+    LOW-01 and LOW-02 (B04, B05) are Low. The operator can
+    send any amount of ETH that is already on the session
+    address. In tests that ETH is placed there with
+    <code>vm.deal</code> or similar; a normal
+    <code>transfer</code> to a 7702 account often reverts.
+    The owner EOA’s ETH balance does not change.
+    <code>validateUserOp</code> accepts a
+    <code>missingAccountFunds</code> argument and never
+    deposits it to the EntryPoint, so the first UserOp can
+    fail with AA21. No tokens move to an attacker.
+  </p>
+  <p>
+    INFO-01 and INFO-02 (B03, B06) stay Informational. A
+    raw EIP-7702 authorization signature can be passed into
+    <code>checkSig</code>, but the README never tells a
+    user to delegate this implementation from a funded EOA.
+    The P256 / RIP-7212 path encodes 224 bytes; the spec
+    wants 160. Validation fails instead of succeeding, so
+    it does not open a spend.
+  </p>
+  <div class="callout lake">
+    <p>
+      <strong>Counts:</strong> Critical 0 · High 2 · Medium 1 ·
+      Low 2 · Informational 2. Red on the reviewed pin for
+      HIGH-01, HIGH-02, and MED-01. Ticket codes
+      <code>B01</code> to <code>B07</code>.
+    </p>
+  </div>
+
+  <h2>2 &nbsp; Scope and method</h2>
+  <table class="grid keep">
+    <thead>
+      <tr><th>Target</th><th>Ref</th><th>SHA / note</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>zerodevapp/bastion</td>
+        <td><code>master</code> · 2025-08-20</td>
+        <td><code>fb1e67edf5b956a1fb2b56b1ea4faaad194d1ccc</code></td>
+      </tr>
+      <tr>
+        <td>In-tree contracts</td>
+        <td>review surface</td>
+        <td><code>Bastion.sol</code>, <code>BastionFactory.sol</code>, <code>types/Structs.sol</code></td>
+      </tr>
+      <tr>
+        <td>EIP-712 domain</td>
+        <td>factory</td>
+        <td>name <code>BastionFactory</code> · version <code>0.0.0-beta</code> · live <code>chainid</code></td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    In scope: the 7702 session wallet and the factory
+    allowance mapping. The in-repo <code>forge test</code>
+    is one happy path. Out of scope: Kernel core, the
+    session-key SDK, the marketing site, and anything we
+    did not name.
+  </p>
+  <p>
+    We pinned that commit, ran the official happy-path
+    test, and then wrote Foundry tests that state the
+    opposite of each bug (at most 100 tokens leave the
+    owner; a second <code>checkSig</code> must not refill;
+    a mutated Approval must not steal the leftover row; a
+    wildcard chain id must not mint a second 100). A red
+    assertion on the pin is a finding. A green assertion is
+    a hold. We rescored every ticket against the same
+    numbers the official test already ships: signed 100,
+    ERC-20 approve 5000.
+  </p>
+  <p>
+    Toolchain on the pin: solc 0.8.29, Prague.
+  </p>
+  <h3>Scope</h3>
+  <p>
+    <code>Bastion.sol</code>, <code>BastionFactory.sol</code>,
+    and <code>types/Structs.sol</code> at the commit above.
+  </p>
+  <h3>Out of scope</h3>
+  <p>
+    Kernel, the session-key SDK, other ZeroDev products,
+    and live deployment configuration. This note is about
+    the three files.
+  </p>
+  <h3>Severity</h3>
+  <p>
+    The words Critical, High, Medium, Low, and
+    Informational mean what the table in the Disclaimer
+    says. Colour is a label. The word is what counts.
+  </p>
+
+  <h2>3 &nbsp; Findings summary</h2>
+  <table class="grid">
+    <thead>
+      <tr><th>Code</th><th>Sev</th><th>Title</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>HIGH-01 / B01</td><td>High</td><td><code>checkSig</code> permissionless replay refills <code>allowance</code> to the signed amount</td></tr>
+      <tr><td>HIGH-02 / B02</td><td>High</td><td>Same <code>(v,r,s)</code> plus a mutated Approval overwrites the operator; leftover <code>allowance[owner]</code> is still spendable</td></tr>
+      <tr><td>MED-01 / B07</td><td>Medium</td><td>Caller-chosen <code>_chainId</code> (including <code>0</code>) derives a second session row; signed operator pulls 200 against a signed 100</td></tr>
+      <tr><td>LOW-01 / B04</td><td>Low</td><td>20-byte operator <code>Call.value</code> is uncapped on the derived session host</td></tr>
+      <tr><td>LOW-02 / B05</td><td>Low</td><td><code>validateUserOp</code> ignores <code>missingAccountFunds</code> (no deposit to the EntryPoint)</td></tr>
+      <tr><td>INFO-01 / B03</td><td>Info</td><td>A native 7702 authorization signature is accepted as <code>checkSig</code></td></tr>
+      <tr><td>INFO-02 / B06</td><td>Info</td><td>P256 path ABI-encodes 224 bytes; RIP-7212 wants packed 160. Fail-closed</td></tr>
+    </tbody>
+  </table>
+  <p>
+    Critical: none. A stranger cannot finish
+    <code>consume</code> without becoming the 20-byte
+    operator. Leftover <code>approve(factory)</code> is
+    also a precondition HIGH-01 and HIGH-02 both need. The
+    official test already leaves 4900 unused.
+  </p>
+  <p>
+    Holds we checked and kept closed, in short: a new
+    amount needs a new signature; a stranger
+    <code>consume</code> underflows; a stranger
+    <code>executeWithAllowance</code> reverts; high-
+    <code>s</code> / <code>v</code>-flip does not mint a
+    second owner session; ERC-2612 and Permit2 type
+    strings are not <code>Approval</code>; the factory
+    domain binds <code>verifyingContract</code> and the
+    live chain id; an empty host
+    <code>initialize</code> reverts instead of writing a
+    ghost row; tokens already sitting on the session are
+    executor custody, not a mapping bypass.
+  </p>
+
+  <h2>4 &nbsp; HIGH-01 / B01: checkSig replay refills the budget</h2>
+  <article class="finding">
+    <div class="finding-head">
+      <p class="finding-id">HIGH-01 / B01: checkSig permissionless replay refills allowance</p>
+    </div>
+    <div class="finding-meta">
+      <span class="finding-tag high">High</span>
+      <span class="finding-tag">replay / allowance</span>
+    </div>
+    <p class="loc">bastion/src/BastionFactory.sol · checkSig</p>
+    <p>
+      Picture Alice as the owner. She signs an Approval for
+      100 MOCK tokens and names Bob as the 20-byte
+      operator. The factory recovers Alice, derives a
+      session address from the same signature, stores Bob
+      as the operator, and writes
+      <code>allowance[Alice][session][MOCK] = 100</code>.
+      Alice has also done a normal ERC-20
+      <code>approve(factory, 5000)</code>, the way the
+      official test does it. Bob spends 10. The mapping
+      should now be 90, and should stay 90.
+    </p>
+    <p>
+      <code>checkSig</code> has no caller gate and no
+      memory that a digest was used. On every valid recover
+      it assigns the signed amount again. Anyone who saw
+      the Approval blob (mempool, logs, a helper who
+      submitted the first call) can call
+      <code>checkSig</code> with the same
+      <code>(v, r, s)</code>. The row goes back to 100.
+      Bob spends again. Repeat until the 5000 ERC-20
+      approve is gone.
+    </p>
+    <p>
+      The control is the same setup without a second
+      <code>checkSig</code>. Spend stops at 100. The next
+      1-token pull reverts. Owner 9900, session 100,
+      mapping 0. So the extra 4900 is the replay, not
+      <code>consume</code> by itself.
+    </p>
+    <p class="kicker">Why that is bad</p>
+    <p>
+      The product promise is one signed number. Alice
+      thought she granted 100. The leftover 4900 on the
+      token contract was slack, not a second grant. Replay
+      turns that slack into a working spend path for the
+      current operator.
+    </p>
+    <p class="kicker">Why not Critical</p>
+    <p>
+      Spend still needs the current 20-byte operator (or
+      owner / EntryPoint / the session calling itself). The
+      5000 slack is the official test setup, not free
+      permissionless theft by a stranger who is not Bob.
+    </p>
+    <p class="kicker">Recommended patch</p>
+    <p>
+      <code>require(allowance == 0)</code> is not enough.
+      After a full consume the row is 0 and replay still
+      works. Mark the EIP-712 digest used on first success.
+      Use Solady <code>ECDSA.recover</code> so a high-
+      <code>s</code> signature cannot be flipped into a
+      second session. A mutated Approval is a different
+      digest; that is HIGH-02, and it needs its own guard
+      in the same change set.
+    </p>
+<pre><code>error AlreadyUsed();
+mapping(bytes32 digest => bool used) public usedDigest;
+
+// inside checkSig, after recover:
+require(!usedDigest[digest], AlreadyUsed());
+usedDigest[digest] = true;</code></pre>
+  </article>
+
+  <h2>5 &nbsp; HIGH-02 / B02: second init spends the leftover row</h2>
+  <article class="finding">
+    <div class="finding-head">
+      <p class="finding-id">HIGH-02 / B02: same (v,r,s) plus mutated Approval overwrites operator</p>
+    </div>
+    <div class="finding-meta">
+      <span class="finding-tag high">High</span>
+      <span class="finding-tag">reinit / leftover mapping</span>
+    </div>
+    <p class="loc">bastion/src/Bastion.sol · initialize · BastionFactory.consume</p>
+    <p>
+      The session address is a function of
+      <code>(chainId, implementation, nonce=0, v, r, s)</code>.
+      It does not depend on the Approval struct. A new
+      struct under the old signature numbers still lands on
+      the same session.
+    </p>
+    <p>
+      <code>initialize</code> has no once-flag. The factory
+      is the only caller, but <code>checkSig</code> is open,
+      so that is not a gate. A stranger reuses Alice’s
+      published <code>(v, r, s)</code> with a new Approval:
+      new salt, operator = attacker. Recovering the new
+      digest yields some other address, not one the
+      attacker picks. <code>initialize</code> overwrites
+      the operator slot. The factory row
+      <code>allowance[Alice][session][token]</code> is not
+      deleted.
+    </p>
+    <p>
+      The new operator then calls
+      <code>executeWithAllowance</code> with
+      <code>_amount = 0</code> and a two-call batch:
+      <code>factory.consume(Alice, token, leftover)</code>,
+      then <code>token.transfer(attacker, leftover)</code>.
+      <code>consume</code> keys the row by the
+      <code>owner</code> argument, not by
+      <code>bastion.owner()</code>. The leftover mapping
+      still belongs to Alice.
+    </p>
+    <p>
+      On a leftover-100 row, Alice goes 10000 to 9900 and
+      the attacker receives 100. After a 10-token seed
+      pull, Alice goes 9990 to 9900 and the attacker
+      receives 90. The 10 tokens already sitting on the
+      session are not this ticket. The incumbent operator
+      could already send those.
+    </p>
+    <p class="kicker">Why that is bad</p>
+    <p>
+      Alice’s unused factory budget is still a live
+      <code>transferFrom</code> against her wallet. Changing
+      the operator on the session should not keep that
+      budget pointed at her.
+    </p>
+    <p class="kicker">Why not Critical</p>
+    <p>
+      Same bar as HIGH-01: leftover
+      <code>approve(factory)</code> and a 20-byte operator
+      path. Loss stays at or under the leftover mapping
+      (100, or 90 after a seed), not the 5000 slack. The
+      new storage owner is a random recover, not an
+      attacker-chosen key.
+    </p>
+    <p class="kicker">Recommended patch</p>
+    <p>
+      Make <code>initialize</code> one-shot. Same owner and
+      operator may return without writing. A different
+      config reverts. And stop <code>consume</code> from
+      taking an <code>_owner</code> that is not
+      <code>Bastion(msg.sender).owner()</code>.
+    </p>
+<pre><code>error AlreadyInitialized();
+
+function initialize(address _owner, bytes calldata _operator) external {
+    require(msg.sender == address(FACTORY), OnlyFactory());
+    require(_operator.length == 20 || _operator.length == 64, InvalidOperatorData());
+    if (owner != address(0)) {
+        require(owner == _owner, AlreadyInitialized());
+        require(keccak256(operator) == keccak256(_operator), AlreadyInitialized());
+        return;
+    }
+    owner = _owner;
+    operator = _operator;
+}
+
+function consume(address _owner, address _token, uint256 _amount) external {
+    require(_owner == Bastion(msg.sender).owner(), OnlyOwner());
+    allowance[_owner][msg.sender][_token] -= _amount;
+    ERC20(_token).transferFrom(_owner, msg.sender, _amount);
+}</code></pre>
+    <p>
+      Rotate the operator with <code>changeOperator</code>
+      (<code>OnlyOwner</code>). If you ever rotate through a
+      new <code>checkSig</code>, delete the old row first.
+    </p>
+  </article>
+
+  <h2>6 &nbsp; MED-01 / B07: a second chain id mints a second session</h2>
+  <article class="finding">
+    <div class="finding-head">
+      <p class="finding-id">MED-01 / B07: caller-chosen _chainId writes a second spendable row</p>
+    </div>
+    <div class="finding-meta">
+      <span class="finding-tag medium">Medium</span>
+      <span class="finding-tag">cross-chain / 7702 address</span>
+    </div>
+    <p class="loc">bastion/src/BastionFactory.sol · getBastionAddress</p>
+    <p>
+      <code>_chainId</code> is an argument to
+      <code>getBastionAddress</code>. It is not part of the
+      EIP-712 digest the owner signed, and the factory does
+      not require it to equal <code>block.chainid</code>.
+      Passing the live chain id and passing <code>0</code>
+      (the 7702 wildcard) therefore produce two different
+      Ethereum addresses. Each address gets its own Bastion
+      storage and its own factory budget row.
+    </p>
+    <p>
+      Same Approval, same <code>(v, r, s)</code>:
+      <code>checkSig(block.chainid)</code> then
+      <code>checkSig(0)</code> writes two factory rows of
+      100. Both accounts initialize with the signed owner
+      and the signed 20-byte operator. That operator
+      <code>executeWithAllowance</code>s both. Owner minus
+      200 against a signed 100. Factory ERC-20 leftover
+      4800. The official test always passes
+      <code>block.chainid</code>, so this second row is not
+      documented as intended.
+    </p>
+    <p>
+      A stranger can write the wildcard row. Only the
+      signed operator can spend it. A stranger
+      <code>executeWithAllowance</code> on either host
+      reverts <code>OnlyOwnerOrOperator</code>. Direct
+      <code>factory.consume</code> reverts.
+    </p>
+    <p class="kicker">Why that is Medium</p>
+    <p>
+      This is one extra 100, not HIGH-01’s loop until the
+      owner’s ERC-20 approve is empty. The spender is still
+      the signed operator. Taking 200 after the owner
+      signed 100 is still unauthorized under the same
+      factory budget HIGH-01 uses, so this is not Info.
+    </p>
+    <p class="kicker">Recommended patch</p>
+    <p>
+      Do not ship
+      <code>require(_chainId == 0 || _chainId == block.chainid)</code>.
+      Those two values are two Ethereum addresses, which is
+      this bug. Always derive with
+      <code>block.chainid</code>. If you keep the argument
+      for a transition, reject every other value:
+    </p>
+<pre><code>require(_chainId == block.chainid, WrongChainId());
+address session = getBastionAddress(_chainId, v, r, s);</code></pre>
+    <p>
+      If you also need the type-4 wildcard
+      (<code>chainId = 0</code>) for an off-chain
+      <code>SET_CODE</code>, do that only in a view helper.
+      Still write <code>allowance</code> against
+      <code>getBastionAddress(block.chainid, v, r, s)</code>.
+      Putting the chain id in the signed struct would also
+      stop a relayer from swapping it. That changes the
+      typehash, so bump the EIP-712 version string if you
+      do it.
+    </p>
+  </article>
+
+  <h2>7 &nbsp; LOW-01 / B04 and LOW-02 / B05</h2>
+  <article class="finding">
+    <div class="finding-head">
+      <p class="finding-id">LOW-01 / B04: uncapped Call.value on the session host</p>
+    </div>
+    <div class="finding-meta">
+      <span class="finding-tag low">Low</span>
+      <span class="finding-tag">ETH / granted execute</span>
+    </div>
+    <p class="loc">bastion/src/Bastion.sol · executeWithAllowance</p>
+    <p>
+      <code>Approval.amount</code> caps
+      <code>FACTORY.consume</code> of the owner’s tokens.
+      It does not cap <code>Call.value</code> on the
+      derived host. The 20-byte operator runs the same
+      <code>Call[]</code> surface as the owner. If ETH is
+      already on the session (force-credited in tests with
+      <code>vm.deal</code>, or sitting there before the
+      type-4 attach), the operator can send all of it.
+      The owner EOA’s ETH balance does not change. A
+      normal <code>transfer</code> / <code>send</code> to a
+      7702 account after delegation often reverts, because
+      the host has no <code>receive</code> / <code>fallback</code>.
+    </p>
+    <p>
+      Session ERC-20 already on the host is intended
+      executor custody. Tokens parked there by an earlier
+      <code>consume</code> can already be sent by the
+      incumbent operator. This ticket is only the ETH
+      <code>value</code> field.
+    </p>
+    <p class="kicker">Recommended patch</p>
+    <p>
+      On the 20-byte operator path, revert if
+      <code>Call.value != 0</code>, unless you add a signed
+      native cap and debit it the way <code>consume</code>
+      debits tokens. Owner and EntryPoint may still send
+      value.
+    </p>
+  </article>
+
+  <article class="finding">
+    <div class="finding-head">
+      <p class="finding-id">LOW-02 / B05: validateUserOp ignores missingAccountFunds</p>
+    </div>
+    <div class="finding-meta">
+      <span class="finding-tag low">Low</span>
+      <span class="finding-tag">ERC-4337 / AA21</span>
+    </div>
+    <p class="loc">bastion/src/Bastion.sol · validateUserOp</p>
+    <p>
+      The EntryPoint tells the account how much ETH it
+      still needs as a deposit for this UserOp
+      (<code>missingAccountFunds</code>). The usual
+      IAccount pattern is: if the signature is good, send
+      that amount to <code>msg.sender</code> (the
+      EntryPoint) and ignore the success flag. The
+      EntryPoint checks its own deposit. Bastion never
+      uses the argument. The first UserOp without a
+      paymaster or a prior deposit can fail with AA21.
+      Nothing moves to an attacker. The official test
+      constructs the factory with
+      <code>ep = address(0)</code> and never reaches this
+      function on a real call.
+    </p>
+    <p class="kicker">Recommended patch</p>
+    <p>
+      After a passing signature check, send
+      <code>missingAccountFunds</code> to
+      <code>msg.sender</code> with
+      <code>gas: type(uint256).max</code>. Do not
+      <code>transfer</code> / <code>send</code> (2300 gas).
+      Do not require the call to succeed inside the
+      account. A failed signature should not prefund.
+    </p>
+  </article>
+
+  <h2>8 &nbsp; INFO-01 / B03 and INFO-02 / B06</h2>
+  <article class="finding">
+    <div class="finding-head">
+      <p class="finding-id">INFO-01 / B03: native 7702 auth accepted as checkSig</p>
+    </div>
+    <div class="finding-meta">
+      <span class="finding-tag info">Informational</span>
+      <span class="finding-tag">delegation / type-4</span>
+    </div>
+    <p>
+      <code>checkSig</code> only requires a successful
+      recover. A type-4 authorization signature over
+      <code>[chainId, impl, 0]</code> recovers the
+      authority as the session. A relayer could then
+      <code>checkSig</code> with an attacker-chosen
+      operator. Raising this would need a product user who
+      attaches this implementation from a funded EOA. The
+      README never asks for that. The product path is
+      EIP-712 Approval, then a derived session. Do not
+      <code>SET_CODE</code> this implementation from an
+      EOA you fund.
+    </p>
+    <p class="kicker">Recommended patch</p>
+    <p>
+      After recover, require
+      <code>signer != session</code> and reject
+      <code>address(0)</code>. Use Solady
+      <code>ECDSA.recover</code>.
+      <code>usedDigest</code> (HIGH-01) does not fix this.
+      The auth signature is a different hash than
+      <code>getDigest(approval)</code>.
+    </p>
+  </article>
+
+  <article class="finding">
+    <div class="finding-head">
+      <p class="finding-id">INFO-02 / B06: RIP-7212 layout mismatch</p>
+    </div>
+    <div class="finding-meta">
+      <span class="finding-tag info">Informational</span>
+      <span class="finding-tag">P256 / precompile</span>
+    </div>
+    <p>
+      The 64-byte operator path ABI-encodes
+      <code>(hash, r, s, operator)</code>. That blob is 224
+      bytes. RIP-7212 / EIP-7951 want packed
+      <code>hash || r || s || qx || qy</code> (160 bytes).
+      A spec-length etch and a missing precompile both
+      leave <code>validateUserOp</code> at 1, never 0.
+      Fail-closed, so this stays Info. The comment in the
+      source already calls the path a demo. Do not
+      advertise the 224-byte encoding as RIP-7212.
+    </p>
+    <p class="kicker">Recommended patch</p>
+    <p>
+      Pack 160 bytes. Copy storage <code>operator</code>
+      into memory first; Solidity 0.8 cannot slice a
+      storage <code>bytes</code>. Require signature length
+      at least 64. Keep fail-closed on an empty return. If
+      you do not want RIP-7212, delete the 64-byte branch.
+    </p>
+  </article>
+
+  <h2>9 &nbsp; Remediation record</h2>
+  <p>
+    Report date 16 September 2026. Review pin
+    <code>fb1e67edf5b956a1fb2b56b1ea4faaad194d1ccc</code>.
+    Recommended patches for B01 through B07 were sent to
+    the Bastion maintainers. PR 2 on
+    <code>zerodevapp/bastion</code> carries the factory
+    <code>usedDigest</code> / <code>WrongChainId</code> /
+    <code>DelegationSigReuse</code> guards, one-shot
+    <code>initialize</code>, owner-checked
+    <code>consume</code>, operator
+    <code>EthNotAllowed</code>, UserOp prefund, and
+    packed 160-byte RIP-7212 input. Foundry coverage for
+    those guards lives under <code>test/audit/</code> on
+    that branch.
+  </p>
+  <table class="grid">
+    <thead><tr><th>Date</th><th>IDs</th><th>Commit / statement</th><th>Independent confirm</th><th>Merge</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>09/16/2026</td>
+        <td>B01 to B07</td>
+        <td>Patch proposed on PR 2. Not merged to master at the time this note was published.</td>
+        <td>No</td>
+        <td>Open</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    Open items: all seven findings until master carries the
+    patch and a retest is written down. Highest priority:
+    HIGH-01 and HIGH-02.
+  </p>
+  <p>
+    Combined factory order we recommended, because order
+    matters: bind chain id, recover, reject auth reuse,
+    consume the digest, then initialize.
+  </p>
+<pre><code>function checkSig(Approval memory approval, uint256 _chainId, uint8 v, bytes32 r, bytes32 s) external {
+    require(_chainId == block.chainid, WrongChainId());
+    address session = getBastionAddress(_chainId, v, r, s);
+    bytes32 digest = getDigest(approval);
+    address signer = ECDSA.recover(digest, v, r, s);
+    require(signer != address(0), InvalidSigFormat());
+    require(signer != session, DelegationSigReuse());
+    require(!usedDigest[digest], AlreadyUsed());
+    usedDigest[digest] = true;
+    Bastion(session).initialize(signer, approval.operator);
+    allowance[signer][session][approval.token] = approval.amount;
+}</code></pre>
+
+  <h2>10 &nbsp; Disclaimer</h2>
+  <p>
+    Read this before you treat anything above as advice.
+  </p>
+  <div class="callout">
+    <p>
+      This report documents a point-in-time security assessment of the
+      files and commit named in section 2. The ZeroDev name on the cover
+      identifies the codebase reviewed and does not imply endorsement.
+    </p>
+    <p>
+      It is not a certificate, warranty, or endorsement of ZeroDev,
+      Bastion, or any patch. It makes no claim about the rest of the
+      ZeroDev stack or about code written after the review commit.
+    </p>
+    <p>
+      We are not telling you to merge, deploy, buy, or sell anything.
+      This is not investment advice, legal advice, or a security
+      guarantee. If you ship software, you own that risk. If you run
+      Bastion, you own that risk.
+    </p>
+    <p>
+      Hackerbane accepts no liability for how anyone uses this
+      note, for bugs it does not name, or for loss that follows from
+      relying on it. Findings can be wrong, incomplete, or already
+      stale the day after the review commit. Code added after that
+      commit was not reviewed. A retest covers only the checks it
+      names.
+    </p>
+    <p style="margin-bottom:0">
+      You may share this file. Sharing it does not create a contract
+      and does not make the reader a client.
+    </p>
+  </div>
+
+  <div class="caps">
+    <p>This note is provided as-is, as available, with all faults. To the maximum extent the law allows, Hackerbane disclaims every warranty, express or implied, including merchantability, fitness for a particular purpose, title, and non-infringement. No promise that this text is accurate, complete, or free of error, or that any error will be fixed.</p>
+    <p>Nobody may rely on this note as a professional engagement. It is not financial, tax, legal, or regulatory advice. No third party is a beneficiary of it.</p>
+  </div>
+
+  <h3>Severity words in this note</h3>
+  <table class="grid keep">
+    <tr>
+      <th>Critical</th>
+      <td>Funds or safety, exploitable as scoped. An attacker with the access the threat model grants can take value or break a safety property now.</td>
+    </tr>
+    <tr>
+      <th>High</th>
+      <td>Serious, less immediate than critical. Exploitable with a precondition that is realistic but not free: a specific role, a market state, a second bug.</td>
+    </tr>
+    <tr>
+      <th>Medium</th>
+      <td>Bounded loss or a broken assumption that does not yet have an exploit path in scope. Fix before the next release.</td>
+    </tr>
+    <tr>
+      <th>Low</th>
+      <td>Defense in depth. No direct loss path today; removes a step from a future one.</td>
+    </tr>
+    <tr>
+      <th>Informational</th>
+      <td>An observation with no security impact as scoped. Hygiene, clarity, or a note for the next reviewer.</td>
+    </tr>
+  </table>
+  <p>
+    The coloured bars are labels. The word High or Medium is what
+    counts.
+  </p>
+  <p class="mono" style="font-size:8pt;margin-top:16px">
+    <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off--> · <!--email_off--><a href="mailto:security@hackerbane.com">security@hackerbane.com</a><!--/email_off--> · <a href="https://hackerbane.com">hackerbane.com</a>
+  </p>
+
+</div>
+<aside class="hb-cta" aria-label="Request a security audit">
+  <p class="hb-cta-k">Work with Hackerbane</p>
+  <h2>Shipping smart contracts or session wallets?</h2>
+  <p>Send the repository and target launch date for a written scope and fixed quote within two business days. Focused PR reviews start at $5,000; full audits start at $18,000.</p>
+  <div class="hb-cta-actions">
+    <a class="hb-cta-btn" href="https://hackerbane.com/request?from=report-zerodev-bastion">Request an audit</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/smart-contract-audit">Smart contract audits</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/downloads/hackerbane-security-and-confidentiality.pdf">Security &amp; Confidentiality Brief (PDF)</a>
+  </div>
+</aside>
+</body>
+</html>

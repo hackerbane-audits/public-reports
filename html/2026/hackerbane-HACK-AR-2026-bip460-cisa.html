@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Bitcoin Core BIP460 security audit | Hackerbane</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <meta name="description" content="Security audit of Bitcoin Core BIP460 CISA in PR 36122. VerifyScript treats a dummy half-agg member as complete, and PSBT merge keeps the first signature.">
+  <link rel="canonical" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-bip460-cisa.html">
+  <link rel="alternate" hreflang="en" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-bip460-cisa.html">
+  <link rel="alternate" hreflang="x-default" href="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-bip460-cisa.html">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Hackerbane">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Bitcoin Core BIP460 security audit | Hackerbane">
+  <meta property="og:description" content="Security audit of Bitcoin Core BIP460 CISA in PR 36122. VerifyScript treats a dummy half-agg member as complete, and PSBT merge keeps the first signature.">
+  <meta property="og:url" content="https://hackerbane.com/reports/hackerbane-HACK-AR-2026-bip460-cisa.html">
+  <meta property="og:image" content="https://hackerbane.com/og?title=Bitcoin%20Core%20BIP460%20security%20audit">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Bitcoin Core BIP460 security audit | Hackerbane">
+  <meta property="article:published_time" content="2026-09-15">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Bitcoin Core BIP460 security audit | Hackerbane">
+  <meta name="twitter:description" content="Security audit of Bitcoin Core BIP460 CISA in PR 36122. VerifyScript treats a dummy half-agg member as complete, and PSBT merge keeps the first signature.">
+  <meta name="twitter:image" content="https://hackerbane.com/og?title=Bitcoin%20Core%20BIP460%20security%20audit">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","name":"Bitcoin Core BIP460 CISA","headline":"Bitcoin Core BIP460 CISA","abstract":"Security audit of Bitcoin Core BIP460 CISA in PR 36122. VerifyScript treats a dummy half-agg member as complete, and PSBT merge keeps the first signature.","description":"Security audit of Bitcoin Core BIP460 CISA in PR 36122. VerifyScript treats a dummy half-agg member as complete, and PSBT merge keeps the first signature.","url":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-bip460-cisa.html","datePublished":"2026-09-15","inLanguage":"en","author":{"@id":"https://hackerbane.com/#organization"},"publisher":{"@id":"https://hackerbane.com/#organization"},"mainEntityOfPage":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-bip460-cisa.html"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://hackerbane.com"},{"@type":"ListItem","position":2,"name":"Audit reports","item":"https://hackerbane.com/reports"},{"@type":"ListItem","position":3,"name":"Bitcoin Core BIP460 CISA","item":"https://hackerbane.com/reports/hackerbane-HACK-AR-2026-bip460-cisa.html"}]}</script>
+  <style id="hb-hire-css">
+    .hb-hire { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; font-size: 10.5pt; line-height: 1.4; text-align: center; background: #0c0e0d; color: #f3f4f1; padding: 12px 16px; }
+    .hb-hire a { color: #c9a45c; }
+    .hb-cta { max-width: 210mm; margin: 28px auto 0; padding: 22px 24px; background: #0c0e0d; color: #f3f4f1; border: 1px solid #2b2c29; border-top: 2px solid #d4b46a; font-family: Manrope, "Segoe UI", Tahoma, sans-serif; }
+    .hb-cta-k { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 8pt; letter-spacing: 0.14em; text-transform: uppercase; color: #d4b46a; margin: 0 0 6px; }
+    .hb-cta h2 { margin: 0 0 8px; font-size: 15pt; font-weight: 600; color: #f3f4f1; border: 0; padding: 0; }
+    .hb-cta p { margin: 0 0 14px; font-size: 10pt; color: #c5c7c1; max-width: 64ch; }
+    .hb-cta-actions { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+    .hb-cta-btn { display: inline-block; background: #d4b46a; color: #050505 !important; font-weight: 600; font-size: 9.5pt; padding: 9px 16px; text-decoration: none; border-radius: 4px; }
+    .hb-cta-link { color: #d4b46a !important; font-size: 9.5pt; text-decoration: underline; }
+    @media print { .hb-hire, .hb-cta { display: none !important; } }
+  </style>
+  <style>
+/* Hackerbane assessment theme.
+   Source: hackerbane.com report chrome (HACK-AR-2026-VLLM-TRANSLATION-FILE visual tokens).
+   Body paper is --sheet. Cover is --paper (near black).
+   Fonts: copy manrope-latin-wght.woff2, ibm-plex-mono-latin-400.woff2,
+   ibm-plex-mono-latin-500.woff2 next to the HTML as ./fonts/ and keep these urls.
+*/
+
+@font-face {
+      font-family: Manrope;
+      font-style: normal;
+      font-weight: 200 800;
+      font-display: swap;
+      src: url("/fonts/manrope-latin-wght.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "IBM Plex Mono";
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url("/fonts/ibm-plex-mono-latin-500.woff2") format("woff2");
+    }
+    :root {
+      --paper: #050505;
+      --ink: #f3f4f1;
+      --sheet: #f3f4f1;
+      --sheet-ink: #141714;
+      --rule: #3a3b38;
+      --brass: #d4b46a;
+      --proof: #7eb8a6;
+      --lake: #f2a3a3;
+      --vellum: #141414;
+      --muted: color-mix(in srgb, var(--sheet-ink) 56%, transparent);
+      --panel: color-mix(in srgb, var(--sheet-ink) 6%, var(--sheet));
+      --code: color-mix(in srgb, var(--sheet-ink) 8%, var(--sheet));
+    }
+
+    @page {
+      size: A4;
+      margin: 16mm 16mm 18mm 16mm;
+      background: var(--sheet);
+      @top-left {
+        content: "Hackerbane · Assessment Report";
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+      @bottom-left {
+        content: "HACK-AR-2026-BIP460-CISA";
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+      @bottom-right {
+        content: counter(page);
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+    }
+
+    @page:first {
+      margin: 0;
+      background: #050505;
+      @top-left { content: none; }
+      @bottom-left { content: none; }
+      @bottom-right { content: none; }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--sheet);
+      color: var(--sheet-ink);
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10pt;
+      line-height: 1.48;
+      font-weight: 400;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    h1, h2, .wordmark, .article-title, .cover-kicker, .finding-id {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .mono, .doc-id, .field-label, table.meta th,
+    .page-head, .cover-foot, .kicker, .sev, .loc,
+    table.grid th, .toc-num, .stat-label, .finding-tag {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    .seal-css {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      flex: 0 0 52px;
+      border: 2px solid currentColor;
+      box-sizing: border-box;
+    }
+    .seal-css .stem {
+      position: absolute;
+      top: 8px;
+      width: 6px;
+      height: 30px;
+      background: currentColor;
+    }
+    .seal-css .stem.l { left: 10px; }
+    .seal-css .stem.r { right: 10px; }
+    .seal-css .bar {
+      position: absolute;
+      top: 24px;
+      left: 6px;
+      width: 36px;
+      height: 2px;
+      background: currentColor;
+    }
+    .seal-css .tick {
+      position: absolute;
+      top: 10px;
+      left: 18px;
+      width: 2px;
+      height: 15px;
+      background: var(--brass);
+    }
+
+    .lockup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .wordmark {
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+    }
+    .lockup-org {
+      margin-left: auto;
+    }
+    .lockup-org svg {
+      display: block;
+      height: 22px;
+      width: auto;
+      color: currentColor;
+    }
+    .lockup-org .report-org-eye { fill: #76b900; }
+    .lockup-org-name {
+      font-size: 13pt;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: inherit;
+    }
+    .cover {
+      margin: -12mm -16mm 0;
+      padding: 16mm 18mm 14mm;
+      background: var(--paper);
+      color: var(--ink);
+      --muted: color-mix(in srgb, var(--ink) 56%, transparent);
+      min-height: 265mm;
+      display: flex;
+      flex-direction: column;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .cover-kicker {
+      font-size: 8.5pt;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin: 18mm 0 10px;
+      color: var(--brass);
+    }
+
+    .cover h1 {
+      font-size: 30pt;
+      line-height: 1.08;
+      margin: 0 0 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .cover-lede {
+      max-width: 62ch;
+      font-size: 11.5pt;
+      line-height: 1.4;
+      margin: 0 0 22px;
+      color: color-mix(in srgb, var(--ink) 78%, transparent);
+    }
+    .cover-lede code {
+      font-size: 10.5pt;
+      letter-spacing: 0;
+      color: inherit;
+    }
+
+    .cover code {
+      background: none;
+      padding: 0;
+      color: inherit;
+    }
+
+    .cover a,
+    .cover-lede a,
+    .cover-meta a {
+      color: var(--brass);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .counts {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin: 0 0 22px;
+    }
+    .count {
+      background: var(--vellum);
+      border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      padding: 10px 8px 8px;
+      text-align: left;
+    }
+    .count .n {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 22pt;
+      line-height: 1;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 4px;
+      color: var(--ink);
+    }
+    .count .stat-label {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .count.lake { border-top: 3px solid var(--lake); }
+    .count.brass { border-top: 3px solid var(--brass); }
+    .count.muted { border-top: 3px solid var(--rule); }
+    .count.proof { border-top: 3px solid var(--proof); }
+
+    .cover-meta {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .cover-meta th,
+    .cover-meta td {
+      text-align: left;
+      vertical-align: bottom;
+      padding: 9px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      font-weight: 400;
+      color: var(--ink);
+    }
+    .cover-meta th {
+      width: 44mm;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .cover-meta a { color: var(--brass); }
+
+    .cover-foot {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 8pt;
+      color: var(--muted);
+    }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0 0 10px;
+      font-size: 7.5pt;
+      color: var(--muted);
+    }
+    .page-head .left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mini-seal {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      flex: 0 0 14px;
+      border: 1px solid var(--sheet-ink);
+    }
+    .mini-seal .stem {
+      position: absolute;
+      top: 2px;
+      width: 2px;
+      height: 8px;
+      background: var(--sheet-ink);
+    }
+    .mini-seal .stem.l { left: 3px; }
+    .mini-seal .stem.r { right: 3px; }
+    .mini-seal .bar {
+      position: absolute;
+      top: 6px;
+      left: 2px;
+      width: 8px;
+      height: 1px;
+      background: var(--sheet-ink);
+    }
+    .hair {
+      height: 1px;
+      background: var(--rule);
+      border: 0;
+      margin: 0 0 14px;
+    }
+
+    h2 {
+      font-size: 15pt;
+      line-height: 1.2;
+      margin: 16px 0 8px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+    h3 {
+      font-family: Manrope, "Segoe UI", Tahoma, sans-serif;
+      font-size: 10.5pt;
+      font-weight: 700;
+      margin: 12px 0 6px;
+      page-break-after: avoid;
+      color: var(--sheet-ink);
+    }
+    p { margin: 0 0 8px; }
+    a { color: var(--sheet-ink); }
+
+    .toc { list-style: none; margin: 0 0 16px; padding: 0; }
+    .toc li {
+      display: flex;
+      gap: 10px;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--rule);
+      align-items: flex-start;
+    }
+    .toc-num { width: 14mm; font-size: 8pt; color: var(--muted); flex: 0 0 14mm; }
+    .toc li span:last-child { min-width: 0; flex: 1; }
+
+    .callout {
+      background: var(--panel);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      page-break-inside: avoid;
+    }
+    .callout.lake { border-left: 3px solid var(--lake); }
+    .callout.proof { border-left: 3px solid var(--proof); }
+    .callout.brass { border-left: 3px solid var(--brass); }
+    .callout p:last-child { margin-bottom: 0; }
+
+    .caps {
+      font-size: 8.6pt;
+      line-height: 1.42;
+      text-transform: uppercase;
+      background: var(--panel);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      border-left: 3px solid var(--brass);
+      padding: 12px 12px 10px;
+      margin: 8px 0 10px;
+    }
+    .caps p { margin: 0 0 8px; }
+    .caps p:last-child { margin: 0; }
+
+    table.grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 12px;
+      font-size: 9.5pt;
+    }
+    table.grid.keep { page-break-inside: avoid; }
+    table.grid th,
+    table.grid td {
+      border: 1px solid var(--rule);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+      font-weight: 400;
+      background: var(--sheet);
+    }
+    table.grid th {
+      background: var(--panel);
+      color: var(--muted);
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 8pt;
+    }
+    table.grid td.num { font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; }
+    table.grid thead th { width: auto; }
+
+    pre, code {
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      letter-spacing: 0;
+    }
+    code {
+      font-size: 8.8pt;
+      background: var(--code);
+      padding: 0 3px;
+    }
+    pre {
+      background: var(--code);
+      color: var(--sheet-ink);
+      border: 1px solid var(--rule);
+      padding: 10px 12px;
+      margin: 8px 0 10px;
+      overflow-x: auto;
+      font-size: 8.2pt;
+      line-height: 1.45;
+      white-space: pre;
+      tab-size: 4;
+    }
+    pre code { background: none; padding: 0; }
+
+    table.listing {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--code);
+      border: 1px solid var(--rule);
+      margin: 0;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 7.8pt;
+      line-height: 1.45;
+    }
+    .listing-wrap {
+      overflow-x: auto;
+      margin: 4px 0 12px;
+      border: 1px solid var(--rule);
+      background: var(--code);
+    }
+    .listing-wrap table.listing { border: 0; }
+    table.listing td {
+      border: 0;
+      padding: 0 8px 0 0;
+      vertical-align: top;
+    }
+    table.listing td.ln {
+      width: 11mm;
+      color: var(--muted);
+      text-align: right;
+      padding: 1px 10px 1px 8px;
+      user-select: none;
+      white-space: nowrap;
+    }
+    table.listing td.src {
+      white-space: pre;
+      overflow-x: auto;
+      padding: 1px 10px 1px 0;
+    }
+    table.listing tbody tr:first-child td { padding-top: 8px; }
+    table.listing tbody tr:last-child td { padding-bottom: 8px; }
+
+    table.recs td:nth-child(1) { white-space: nowrap; width: 18mm; }
+    table.recs td:nth-child(2) { white-space: nowrap; width: 28mm; }
+    table.recs td:nth-child(4) { white-space: nowrap; width: 22mm; }
+    table.recs td:nth-child(3) { font-size: 9pt; line-height: 1.4; }
+
+    .finding {
+      border: 1px solid var(--rule);
+      background: var(--sheet);
+      padding: 12px 14px 10px;
+      margin: 0 0 14px;
+    }
+    .finding-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: baseline;
+      margin: 0 0 6px;
+    }
+    .finding-id {
+      font-size: 13pt;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .finding-meta {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 0 0 8px;
+    }
+    .finding-tag {
+      font-size: 7.5pt;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--rule);
+      padding: 2px 7px;
+      color: var(--muted);
+    }
+    .finding-tag.critical { color: var(--lake); border-color: var(--lake); font-weight: 500; }
+    .finding-tag.high { color: var(--lake); border-color: var(--lake); }
+    .finding-tag.medium { color: var(--brass); border-color: var(--brass); }
+    .finding-tag.low { color: var(--proof); border-color: var(--proof); }
+    .finding-tag.info { color: var(--muted); }
+    .finding-tag.proof { color: var(--proof); border-color: var(--proof); }
+    .count.critical { border-top: 3px solid var(--lake); }
+    .kicker {
+      font-size: 7.5pt;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    .loc {
+      font-size: 8pt;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+
+    .keep { page-break-inside: avoid; }
+    .section-break { page-break-before: always; break-before: page; }
+    strong { font-weight: 700; }
+
+    .body-wrap {
+      margin: 0 auto;
+      padding: 12mm 16mm 16mm;
+      max-width: 210mm;
+      background: var(--sheet);
+    }
+
+    .cover + .page-head { margin-top: 14mm; }
+
+    @media screen {
+      html, body {
+        background: var(--paper);
+        padding: 32px 16px 64px;
+      }
+      .body-wrap {
+        box-shadow: 0 28px 80px rgb(0 0 0 / 0.55);
+      }
+      .cover {
+        min-height: 0;
+      }
+    }
+
+    @media print {
+      html, body {
+        background: var(--sheet);
+        padding: 0;
+      }
+      .body-wrap {
+        box-shadow: none;
+        max-width: none;
+        padding: 0;
+      }
+      .cover {
+        margin: 0;
+        min-height: 297mm;
+        padding: 16mm 18mm 14mm;
+      }
+      .page-head,
+      hr.hair {
+        display: none;
+      }
+      .listing-wrap {
+        overflow: visible;
+      }
+      table.listing td.src {
+        white-space: pre-wrap;
+        overflow: visible;
+      }
+    }
+
+    @page {
+      @bottom-right {
+        content: "HACK-AR-2026-BIP460-CISA  ·  " counter(page);
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 8pt;
+        color: #3a3b38;
+      }
+    }
+
+  </style>
+</head>
+<body>
+<div class="hb-hire" role="navigation" aria-label="Related work and services"><a href="https://hackerbane.com/research/bitcoin-core-bip460-cisa">The Bitcoin Core BIP460 findings explained</a> <a href="https://hackerbane.com/blockchain-infrastructure-audit">Blockchain infrastructure audits</a> <a href="https://hackerbane.com/request">Request an audit</a></div>
+<div class="body-wrap">
+
+<section class="cover">
+    <div class="lockup">
+      <div class="seal-css" aria-hidden="true">
+        <span class="stem l"></span>
+        <span class="stem r"></span>
+        <span class="bar"></span>
+        <span class="tick"></span>
+      </div>
+      <div class="wordmark">Hackerbane</div>
+      <div class="lockup-org">
+        <span class="lockup-org-name">Bitcoin Core</span>
+      </div>
+    </div>
+    <div class="cover-kicker">Assessment Report</div>
+    <h1>Bitcoin Core<br>BIP460 CISA</h1>
+    <p class="cover-lede">
+      CISA is witness v2 keypath aggregation for Taproot-shaped 32-byte programs.
+      Half-aggregation follows BIP458. Full aggregation follows BIP459 (DahLIAS).
+      BIP460 is the consensus encoding. This assessment covers
+      <a href="https://github.com/bitcoin/bitcoin/pull/36122">bitcoin/bitcoin#36122</a>
+      at <code>224e15fd891334f0a2fb924d2ac60bc08ed9e4f3</code>. Review ran
+      8-15 September 2026.
+    </p>
+    <div class="counts">
+      <div class="count muted"><span class="n">0</span><span class="stat-label">Critical</span></div><div class="count lake"><span class="n">1</span><span class="stat-label">High</span></div><div class="count brass"><span class="n">4</span><span class="stat-label">Medium</span></div><div class="count proof"><span class="n">2</span><span class="stat-label">Low</span></div><div class="count muted"><span class="n">5</span><span class="stat-label">Info</span></div>
+    </div>
+    <table class="cover-meta">
+      <tbody>
+        <tr><th>Document</th><td>HACK-AR-2026-BIP460-CISA &nbsp;/&nbsp; Crypto review (targeted)</td></tr>
+        <tr><th>System</th><td>bitcoin/bitcoin PR 36122 / BIP460 CISA</td></tr>
+        <tr><th>Scope</th><td>Consensus, policy, wallet, PSBT, vendored secp256k1 halfagg/fullagg (see 2.4)</td></tr>
+        <tr><th>Review commit</th><td>224e15fd891334f0a2fb924d2ac60bc08ed9e4f3</td></tr>
+        <tr><th>Review</th><td>September 8th, 2026 - September 15th, 2026</td></tr>
+        <tr><th>Author</th><td>Hackerbane</td></tr>
+      </tbody>
+    </table>
+    <div class="cover-foot">
+      <a href="https://hackerbane.com">hackerbane.com</a>
+      <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off-->
+      <span>HACK-AR-2026-BIP460-CISA</span>
+    </div>
+  </section>
+
+  <div class="page-head">
+    <span class="left">
+      <span class="mini-seal" aria-hidden="true"><span class="stem l"></span><span class="stem r"></span><span class="bar"></span></span>
+      Hackerbane · Assessment Report
+    </span>
+    <span>HACK-AR-2026-BIP460-CISA</span>
+  </div>
+  <hr class="hair">
+
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><span class="toc-num">-</span><span>Document revision history</span></li>
+    <li><span class="toc-num">-</span><span>Contacts</span></li>
+    <li><span class="toc-num">1</span><span>Executive overview</span></li>
+    <li><span class="toc-num">1.1</span><span>Introduction</span></li>
+    <li><span class="toc-num">1.2</span><span>What we found</span></li>
+    <li><span class="toc-num">1.3</span><span>How this review was done</span></li>
+    <li><span class="toc-num">2</span><span>Scoring (BVSS)</span></li>
+    <li><span class="toc-num">2.1</span><span>Exploitability</span></li>
+    <li><span class="toc-num">2.2</span><span>Impact</span></li>
+    <li><span class="toc-num">2.3</span><span>Severity coefficient</span></li>
+    <li><span class="toc-num">2.4</span><span>Scope</span></li>
+    <li><span class="toc-num">3</span><span>Findings overview</span></li>
+    <li><span class="toc-num">4</span><span>Findings</span></li>
+    <li><span class="toc-num">4.1</span><span><a href="#HACK-01">(HACK-01) VERIFYSCRIPT RETURNS SUCCESS FOR AGGREGATED KEYPATH SPENDS WITHOUT CHECKING AN AGGREGATE SIGNATURE</a></span></li>
+    <li><span class="toc-num">4.2</span><span><a href="#HACK-02">(HACK-02) SOLVER AND DESCRIPTORS TREAT WITNESS V2 AS CISA BEFORE ANY PUBLIC CHAIN ACTIVATES IT</a></span></li>
+    <li><span class="toc-num">4.3</span><span><a href="#HACK-03">(HACK-03) PSBT MERGE DOES NOT REJECT CONFLICTING HALF-AGGREGATION SIGNATURES</a></span></li>
+    <li><span class="toc-num">4.4</span><span><a href="#HACK-04">(HACK-04) FINALIZECISAINPUTS SKIPS ALREADY-SIGNED MEMBERS AND CAN EMIT A SECOND GROUP</a></span></li>
+    <li><span class="toc-num">4.5</span><span><a href="#HACK-05">(HACK-05) HIDINGSIGNINGPROVIDER EXPOSES FULL-AGGREGATION SECNONCES</a></span></li>
+    <li><span class="toc-num">4.6</span><span><a href="#HACK-06">(HACK-06) CISACHECK NEVER USES THE SIGNATURE CACHE</a></span></li>
+    <li><span class="toc-num">4.7</span><span><a href="#HACK-07">(HACK-07) SIGHASH_SINGLE AND HASHTYPE FAILURES ARE REPORTED AS CISA AGGREGATE-VERIFY FAILURES</a></span></li>
+    <li><span class="toc-num">4.8</span><span><a href="#HACK-08">(HACK-08) CISAWITNESS DOCUMENTS THAT OPT-OUT SIGHASH IS NOT EXTRACTED, THEN ALWAYS STORES SIGHASH_DEFAULT</a></span></li>
+    <li><span class="toc-num">4.9</span><span><a href="#HACK-09">(HACK-09) CHECKINPUTSCRIPTS UNDER-RESERVES THE CHECK QUEUE BY ONE</a></span></li>
+    <li><span class="toc-num">4.10</span><span><a href="#HACK-10">(HACK-10) CORE VENDORS UNMERGED SECP256K1 HALFAGG AND FULLAGG MODULES</a></span></li>
+    <li><span class="toc-num">4.11</span><span><a href="#HACK-11">(HACK-11) DEPLOYMENT_CISA DEFAULTS TO TESTDUMMY BIT 28 ON EVERY CHAIN EXCEPT REGTEST</a></span></li>
+    <li><span class="toc-num">4.12</span><span><a href="#HACK-12">(HACK-12) CONSENSUS AND THE PSBT FINALIZER ALLOW ONLY ONE HALF-AGG GROUP AND ONE FULL-AGG GROUP PER TRANSACTION</a></span></li>
+    <li><span class="toc-num">5</span><span>Recommendations</span></li>
+    <li><span class="toc-num">6</span><span>Fuzz testing</span></li>
+    <li><span class="toc-num">7</span><span>Static analysis</span></li>
+    <li><span class="toc-num">8</span><span>Remediation record</span></li>
+    <li><span class="toc-num">9</span><span>Exhibit B</span></li>
+  </ol>
+
+  <h2>Document revision history</h2>
+  <table class="grid keep">
+    <thead><tr><th>Version</th><th>Modification</th><th>Date</th></tr></thead>
+    <tbody>
+      <tr><td>0.4</td><td>Assessment</td><td>09/15/2026</td></tr>
+      <tr><td>0.5</td><td>Executed feature_cisa.py, wallet_cisa.py, and RPC probes for HACK-01, HACK-03, HACK-04</td><td>09/15/2026</td></tr>
+      <tr><td>0.6</td><td>Document ID changed from HB-AR-2026.3 to HACK-AR-2026-BIP460-CISA. No other changes.</td><td>10/05/2026</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Contacts</h2>
+  <table class="grid keep">
+    <thead><tr><th>Contact</th><th>Company</th><th>Email</th></tr></thead>
+    <tbody>
+      <tr><td>Hackerbane</td><td>Hackerbane</td><td><!--email_off-->hello@hackerbane.com<!--/email_off--></td></tr>
+    </tbody>
+  </table>
+
+  <h2>1 &nbsp; Executive overview</h2>
+  <h3>1.1 &nbsp; Introduction</h3>
+  <p>
+    BIP460 CISA adds witness version 2 keypath spends that can share a
+    half-aggregate (BIP458) or full-aggregate (BIP459 DahLIAS) signature
+    across inputs. The implementation is in Bitcoin Core pull request 36122.
+    Activation in this tree is ALWAYS_ACTIVE on regtest only.
+  </p>
+  <p>
+    Hackerbane reviewed Bitcoin Core pull request 36122 at
+    <code>224e15fd891334f0a2fb924d2ac60bc08ed9e4f3</code>. Report date is
+    15 September 2026. Review ran 8 September 2026 through 15 September
+    2026. Scope, commit, and file list are in section 2.4.
+  </p>
+
+  <h3>1.2 &nbsp; What we found</h3>
+  <p>
+    ProduceSignature and DataFromTransaction set complete from
+    VerifyScript on a marked v2 keypath. A 32-byte dummy member is a
+    successful VerifyScript. Consensus still queues CISACheck, so a
+    block that runs that path still verifies the aggregate, and coins
+    do not move. Every caller that only consults VerifyScript treats
+    an unsigned member as signed (HACK-01).
+  </p>
+  <p>
+    CISACompatible accepts two different half-agg signatures on the
+    same input and Merge keeps the first (HACK-03). FinalizeCISAInputs
+    skips PSBTInputSigned members and can emit a second group of the
+    same mode, which consensus then rejects (HACK-04).
+    HidingSigningProvider still forwards DahLIAS secnonces on the PSBT
+    updater path (HACK-05). Solver and InferScript treat OP_2 32-byte
+    programs as CISA while DEPLOYMENT_CISA is unset on mainnet, testnet,
+    testnet4, and signet (HACK-02). Paying to that script already relays
+    on master as WITNESS_UNKNOWN. Default receive remains tr. No patch
+    was in the reviewed tree at report date. The rest of the list is
+    chapter 3 and 5.
+  </p>
+
+  <h3>Open Highs</h3>
+  <table class="grid keep">
+    <thead><tr><th>ID</th><th>Action</th><th>Status on 15 Sep 2026</th></tr></thead>
+    <tbody>
+      <tr><td>HACK-01</td><td>In ProduceSignature and DataFromTransaction, do not set complete from VerifyScript alone when ParseCISAWitness yields a marker. Require VerifyCISATransaction on the full transaction.</td><td>OPEN</td></tr>
+    </tbody>
+  </table>
+
+  <h3>1.3 &nbsp; How this review was done</h3>
+  <p>
+    Line-by-line read of the PR tree at
+    <code>224e15fd891334f0a2fb924d2ac60bc08ed9e4f3</code> against Bitcoin
+    Core consensus and wallet call sites. The read included:
+  </p>
+  <ul>
+    <li>GetBlockScriptFlags to VerifyWitnessProgram and VerifyCISATransaction.</li>
+    <li>CheckInputScripts to CISACheck, including queue reserve and signature cache.</li>
+    <li>Solver, MANDATORY_SCRIPT_VERIFY_FLAGS, STANDARD_SCRIPT_VERIFY_FLAGS.</li>
+    <li>PSBT Merge, CISACompatible, FinalizeCISAInputs.</li>
+    <li>ProduceSignature and DataFromTransaction completeness.</li>
+    <li>HidingSigningProvider CISA nonce APIs versus GetKey.</li>
+    <li>Vendored secp256k1 halfagg and fullagg modules as they appear in this tree.</li>
+    <li>Execution of <code>test/functional/feature_cisa.py</code> against a Release <code>bitcoind</code> built from this commit. The harness passed: regtest activation, v2 standard, opt-out, half-agg, full-agg, mixed groups, annex, script path, cross-mode, invalid structures, and invalid blocks on both the queued path and <code>-par=1</code>.</li>
+    <li>Execution of <code>test/functional/wallet_cisa.py</code> on the same binary. Descriptor receive, half-agg <code>joinpsbts</code>, full-agg nonce combine (conflicting nonces return PSBTs not compatible), reserved nonces, and MuSig2 half-agg all passed. That file does not conflict two half-agg signatures.</li>
+    <li>RPC probes on the same binary for HACK-01, HACK-03, and HACK-04. Results are under those cards.</li>
+  </ul>
+  <p>Fuzzing was not run. <code>test_bitcoin</code> unit tests were not re-run. See chapters 6 and 7.</p>
+
+  <h2>2 &nbsp; Scoring (BVSS)</h2>
+  <p>
+    Each finding gets a BVSS vector. Exploitability is Attack Origin, Attack
+    Cost, and Attack Complexity. Impact is Confidentiality, Integrity,
+    Availability, Deposit, and Yield. The coefficient is Reversibility
+    times Scope. The printed score is min(10, E * I * C * 10), rounded up
+    to one decimal.
+  </p>
+  <p class="mono">S = min(10, E * I * C * 10)</p>
+
+  <h3>2.1 &nbsp; Exploitability</h3>
+  <p>E is the product of Attack Origin (AO), Attack Cost (AC), and Attack Complexity (AX).</p>
+  <table class="grid keep">
+    <thead><tr><th>Metric</th><th>Value</th><th>Numeric</th></tr></thead>
+    <tbody>
+      <tr><td>Attack Origin (AO)</td><td>Arbitrary (AO:A) / Specific (AO:S)</td><td>1 / 0.2</td></tr>
+      <tr><td>Attack Cost (AC)</td><td>Low / Medium / High</td><td>1 / 0.67 / 0.33</td></tr>
+      <tr><td>Attack Complexity (AX)</td><td>Low / Medium / High</td><td>1 / 0.67 / 0.33</td></tr>
+    </tbody>
+  </table>
+  <p>AO:A means any account can attempt the call. AO:S means a specific account must be compromised. AC is cost relative to one transaction on the target chain. AX is conditions beyond the attacker.</p>
+
+  <h3>2.2 &nbsp; Impact</h3>
+  <p>
+    Confidentiality (C), Integrity (I), Availability (A), Deposit (D), and Yield (Y).
+    Integrity and Availability exclude impact already counted under Deposit or Yield.
+  </p>
+  <table class="grid keep">
+    <thead><tr><th></th><th>None</th><th>Low</th><th>Medium</th><th>High</th><th>Critical</th></tr></thead>
+    <tbody>
+      <tr><td>C / I / A / D / Y</td><td>0</td><td>0.25</td><td>0.5</td><td>0.75</td><td>1</td></tr>
+    </tbody>
+  </table>
+  <p class="mono">I = max(mI) + (sum(mI) - max(mI)) / 4</p>
+
+  <h3>2.3 &nbsp; Severity coefficient</h3>
+  <table class="grid keep">
+    <thead><tr><th>Coefficient</th><th>Value</th><th>Numeric</th></tr></thead>
+    <tbody>
+      <tr><td>Reversibility (R)</td><td>None / Partial / Full</td><td>1 / 0.5 / 0.25</td></tr>
+      <tr><td>Scope (S)</td><td>Changed / Unchanged</td><td>1.25 / 1</td></tr>
+    </tbody>
+  </table>
+  <p class="mono">C = R * S</p>
+  <table class="grid keep">
+    <thead><tr><th>Band</th><th>Score</th></tr></thead>
+    <tbody>
+      <tr><td>Critical</td><td>9.0 - 10.0</td></tr>
+      <tr><td>High</td><td>7.0 - 8.9</td></tr>
+      <tr><td>Medium</td><td>4.5 - 6.9</td></tr>
+      <tr><td>Low</td><td>2.0 - 4.4</td></tr>
+      <tr><td>Informational</td><td>0.0 - 1.9</td></tr>
+    </tbody>
+  </table>
+  <p>
+    HACK-01 sets I:H because ProduceSignature and DataFromTransaction
+    mark an unsigned member complete from VerifyScript alone. That is
+    a false completeness oracle for every caller that does not also run
+    VerifyCISATransaction. A:L because CheckInputScripts still fails
+    CISACheck, so coins do not move. HACK-02 sets I:M and D:M because
+    InferScript will construct cisa() outputs while consensus CISA is
+    off on every public chain; default receive is still tr so the user
+    has to opt into a cisa() descriptor.
+  </p>
+
+  <h3>2.4 &nbsp; Scope</h3>
+  <p>Code repositories:</p>
+  <p><strong>1. Bitcoin Core CISA (PR 36122)</strong></p>
+  <ul>
+    <li>Repository: bitcoin/bitcoin pull request 36122 (fjahr/bitcoin branch bip460).</li>
+    <li>Commit ID: <code>224e15fd891334f0a2fb924d2ac60bc08ed9e4f3</code></li>
+    <li>Related reading: BIP458, BIP459, BIP460 drafts in bitcoin/bips (PRs 2205, 2210, 2212). Those BIPs were Draft at review time.</li>
+  </ul>
+  <p>Files in scope:</p>
+  <ul>
+    <li><code>src/policy/policy.h</code>, <code>src/script/interpreter.h</code>, <code>src/script/interpreter.cpp</code></li>
+    <li><code>src/validation.cpp</code>, <code>src/kernel/chainparams.cpp</code>, <code>src/consensus/params.h</code></li>
+    <li><code>src/script/solver.cpp</code>, <code>src/script/descriptor.cpp</code>, <code>src/script/sign.cpp</code>, <code>src/script/signingprovider.cpp</code></li>
+    <li><code>src/psbt.cpp</code>, <code>src/cisa.h</code>, <code>src/cisa.cpp</code>, <code>src/pubkey.cpp</code></li>
+    <li><code>src/wallet/scriptpubkeyman.cpp</code>, <code>src/validation.h</code></li>
+    <li><code>src/secp256k1/src/modules/fullagg/main_impl.h</code></li>
+    <li><code>src/secp256k1/src/modules/schnorrsig_halfagg/main_impl.h</code></li>
+    <li><code>test/functional/feature_cisa.py</code> and <code>test/functional/wallet_cisa.py</code> (executed on a Release build of this commit)</li>
+  </ul>
+  <p>Out of scope:</p>
+  <ul>
+    <li>A merge of bitcoin-core/secp256k1#1566 or #1754 on the secp256k1 repository itself.</li>
+    <li>Mainnet activation parameters and a published BIP460.</li>
+    <li>Code after <code>224e15fd891334f0a2fb924d2ac60bc08ed9e4f3</code>.</li>
+    <li>Third-party libraries except the vendored secp modules named above.</li>
+  </ul>
+
+  <h2>3 &nbsp; Findings overview</h2>
+  <table class="grid keep">
+    <thead><tr><th>Critical</th><th>High</th><th>Medium</th><th>Low</th><th>Informational</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">0</td>
+        <td class="num">1</td>
+        <td class="num">4</td>
+        <td class="num">2</td>
+        <td class="num">5</td>
+      </tr>
+    </tbody>
+  </table>
+  <table class="grid">
+    <thead><tr><th>Security analysis</th><th>Risk level</th><th>Remediation</th></tr></thead>
+    <tbody>
+      <tr><td>(HACK-01) VERIFYSCRIPT RETURNS SUCCESS FOR AGGREGATED KEYPATH SPENDS WITHOUT CHECKING AN AGGREGATE SIGNATURE</td><td>High (8.2)</td><td>OPEN</td></tr>
+      <tr><td>(HACK-02) SOLVER AND DESCRIPTORS TREAT WITNESS V2 AS CISA BEFORE ANY PUBLIC CHAIN ACTIVATES IT</td><td>Medium (6.3)</td><td>OPEN</td></tr>
+      <tr><td>(HACK-03) PSBT MERGE DOES NOT REJECT CONFLICTING HALF-AGGREGATION SIGNATURES</td><td>Medium (6.3)</td><td>OPEN</td></tr>
+      <tr><td>(HACK-04) FINALIZECISAINPUTS SKIPS ALREADY-SIGNED MEMBERS AND CAN EMIT A SECOND GROUP</td><td>Medium (5.7)</td><td>OPEN</td></tr>
+      <tr><td>(HACK-05) HIDINGSIGNINGPROVIDER EXPOSES FULL-AGGREGATION SECNONCES</td><td>Medium (5.0)</td><td>OPEN</td></tr>
+      <tr><td>(HACK-06) CISACHECK NEVER USES THE SIGNATURE CACHE</td><td>Low (2.5)</td><td>OPEN</td></tr>
+      <tr><td>(HACK-07) SIGHASH_SINGLE AND HASHTYPE FAILURES ARE REPORTED AS CISA AGGREGATE-VERIFY FAILURES</td><td>Low (2.5)</td><td>OPEN</td></tr>
+      <tr><td>(HACK-08) CISAWITNESS DOCUMENTS THAT OPT-OUT SIGHASH IS NOT EXTRACTED, THEN ALWAYS STORES SIGHASH_DEFAULT</td><td>Informational (0.0)</td><td>OPEN</td></tr>
+      <tr><td>(HACK-09) CHECKINPUTSCRIPTS UNDER-RESERVES THE CHECK QUEUE BY ONE</td><td>Informational (0.0)</td><td>OPEN</td></tr>
+      <tr><td>(HACK-10) CORE VENDORS UNMERGED SECP256K1 HALFAGG AND FULLAGG MODULES</td><td>Informational (0.0)</td><td>OPEN</td></tr>
+      <tr><td>(HACK-11) DEPLOYMENT_CISA DEFAULTS TO TESTDUMMY BIT 28 ON EVERY CHAIN EXCEPT REGTEST</td><td>Informational (0.0)</td><td>OPEN</td></tr>
+      <tr><td>(HACK-12) CONSENSUS AND THE PSBT FINALIZER ALLOW ONLY ONE HALF-AGG GROUP AND ONE FULL-AGG GROUP PER TRANSACTION</td><td>Informational (0.0)</td><td>OPEN</td></tr>
+    </tbody>
+  </table>
+
+
+  <h2>4 &nbsp; Findings</h2>
+
+<article class="finding" id="HACK-01">
+  <div class="finding-head">
+    <h3 class="finding-id">4.1 (HACK-01) VERIFYSCRIPT RETURNS SUCCESS FOR AGGREGATED KEYPATH SPENDS WITHOUT CHECKING AN AGGREGATE SIGNATURE</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag high">High (8.2)</span><span class="finding-tag">BIP460</span><span class="finding-tag">Witness / completeness</span><span class="finding-tag">CB-02</span><span class="finding-tag">OPEN</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>For witness v2 keypath, after dropping an optional annex, VerifyWitnessProgram parses the remaining stack element with ParseCISAWitness. If that parse yields a marker (half-agg or full-agg, member or final), the function returns set_success and never calls CheckSchnorrSignature. That is the per-input structure check in BIP460. Consensus still queues CISACheck from CheckInputScripts when SpendsAggregatedWitnessV2Inputs is true, so a block that actually runs CISACheck still verifies the aggregate.</p>
+<p>ProduceSignature and DataFromTransaction do not. They treat VerifyScript success under STANDARD_SCRIPT_VERIFY_FLAGS as sigdata.complete. A 32-byte half-agg member, an empty full-agg member, or a 65-byte dummy whose last byte is 0xbc or 0xbd is therefore a successful VerifyScript. DataFromTransaction returns complete=true for a member witness with no group final. Broadcast then fails mempool because CISACheck still runs. Callers that only consult VerifyScript treat the input as signed.</p>
+  <div class="kicker">Code location</div><p class="loc">Listing 1: src/script/interpreter.cpp (Lines 2032-2041)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">2032</td><td class="src">        if (stack.size() == 1) {</td></tr><tr><td class="ln">2033</td><td class="src">            // Key path spending (stack size is 1 after removing optional annex)</td></tr><tr><td class="ln">2034</td><td class="src">            if (witversion == 2) {</td></tr><tr><td class="ln">2035</td><td class="src">                // BIP460: aggregated inputs are verified at transaction level</td></tr><tr><td class="ln">2036</td><td class="src">                // in VerifyCISATransaction(), opted-out inputs carry a plain</td></tr><tr><td class="ln">2037</td><td class="src">                // BIP341 signature and fall through.</td></tr><tr><td class="ln">2038</td><td class="src">                const auto parsed{ParseCISAWitness(stack.front(), serror)};</td></tr><tr><td class="ln">2039</td><td class="src">                if (!parsed) return false;</td></tr><tr><td class="ln">2040</td><td class="src">                if (parsed-&gt;marker) return set_success(serror);</td></tr><tr><td class="ln">2041</td><td class="src">            }</td></tr></tbody></table></div><p class="loc">Listing 2: src/script/sign.cpp (Lines 913-921)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">913</td><td class="src">    if (!sigdata.witness) sigdata.scriptWitness.stack.clear();</td></tr><tr><td class="ln">914</td><td class="src">    if (P2SH) {</td></tr><tr><td class="ln">915</td><td class="src">        result.emplace_back(subscript.begin(), subscript.end());</td></tr><tr><td class="ln">916</td><td class="src">    }</td></tr><tr><td class="ln">917</td><td class="src">    sigdata.scriptSig = PushAll(result);</td></tr><tr><td class="ln">918</td><td class="src"></td></tr><tr><td class="ln">919</td><td class="src">    // Test solution</td></tr><tr><td class="ln">920</td><td class="src">    sigdata.complete = solved &amp;&amp; VerifyScript(sigdata.scriptSig, fromPubKey, &amp;sigdata.scriptWitness, STANDARD_SCRIPT_VERIFY_FLAGS, creator.Checker());</td></tr><tr><td class="ln">921</td><td class="src">    return sigdata.complete;</td></tr></tbody></table></div><p class="loc">Listing 3: src/script/sign.cpp (Lines 960-972)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">960</td><td class="src">    SignatureData data;</td></tr><tr><td class="ln">961</td><td class="src">    assert(tx.vin.size() &gt; nIn);</td></tr><tr><td class="ln">962</td><td class="src">    data.scriptSig = tx.vin[nIn].scriptSig;</td></tr><tr><td class="ln">963</td><td class="src">    data.scriptWitness = tx.vin[nIn].scriptWitness;</td></tr><tr><td class="ln">964</td><td class="src">    Stacks stack(data);</td></tr><tr><td class="ln">965</td><td class="src"></td></tr><tr><td class="ln">966</td><td class="src">    // Get signatures</td></tr><tr><td class="ln">967</td><td class="src">    MutableTransactionSignatureChecker tx_checker(&amp;tx, nIn, txout.nValue, MissingDataBehavior::FAIL);</td></tr><tr><td class="ln">968</td><td class="src">    SignatureExtractorChecker extractor_checker(data, tx_checker);</td></tr><tr><td class="ln">969</td><td class="src">    if (VerifyScript(data.scriptSig, txout.scriptPubKey, &amp;data.scriptWitness, STANDARD_SCRIPT_VERIFY_FLAGS, extractor_checker)) {</td></tr><tr><td class="ln">970</td><td class="src">        data.complete = true;</td></tr><tr><td class="ln">971</td><td class="src">        return data;</td></tr><tr><td class="ln">972</td><td class="src">    }</td></tr></tbody></table></div>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>Build a 2-input v2 transaction. Put a 32-byte dummy on both inputs (half-agg members, no final).</li><li>Call VerifyScript on either input with STANDARD_SCRIPT_VERIFY_FLAGS. ParseCISAWitness classifies 32 bytes as a half-agg member and VerifyWitnessProgram returns true.</li><li>ProduceSignature and DataFromTransaction treat that as complete. On this binary, <code>signrawtransactionwithwallet</code> on that hex returns <code>complete=true</code> with no input errors.</li><li><code>testmempoolaccept</code> then rejects with <code>mempool-script-verify-flag-failed (Invalid CISA aggregation group structure)</code>. CISACheck still runs. The completeness bit is wrong.</li>
+  </ol>
+<div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:H/A:L/D:N/Y:N/R:N/S:U (8.2)</p>
+  <div class="kicker">Recommendation</div>
+  <p>In ProduceSignature and DataFromTransaction, do not set complete from VerifyScript alone when ParseCISAWitness yields a marker. Require VerifyCISATransaction on the full transaction. Leave the per-input set_success for marked keypath as the structure check.</p>
+  <div class="kicker">Status</div>
+  <p>Open in the reviewed tree.</p>
+</article>
+
+<article class="finding" id="HACK-02">
+  <div class="finding-head">
+    <h3 class="finding-id">4.2 (HACK-02) SOLVER AND DESCRIPTORS TREAT WITNESS V2 AS CISA BEFORE ANY PUBLIC CHAIN ACTIVATES IT</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag medium">Medium (6.3)</span><span class="finding-tag">BIP460</span><span class="finding-tag">Wallet / policy type</span><span class="finding-tag">CB-01</span><span class="finding-tag">OPEN</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>Solver classifies OP_2 followed by a 32-byte program as WITNESS_V2_CISA. InferScript then builds a cisa() or rawcisa() descriptor from that scriptPubKey. GetNewDestination still uses the BECH32M tr path; a user has to import or write a cisa() descriptor. GetBlockScriptFlags only ORs SCRIPT_VERIFY_WITNESS_V2 when DeploymentActiveAt(..., DEPLOYMENT_CISA) is true. CRegTestParams is the only constructor that assigns that slot (bit 3, ALWAYS_ACTIVE). CMainParams, CTestNetParams, CTestNet4Params, and CSignetParams leave it at the BIP9Deployment default (bit 28, NEVER_ACTIVE).</p>
+<p>MANDATORY_SCRIPT_VERIFY_FLAGS includes SCRIPT_VERIFY_WITNESS_V2. The comment on that constant says it does not affect consensus validity; GetBlockScriptFlags does. STANDARD_SCRIPT_VERIFY_FLAGS starts from the mandatory set and ORs SCRIPT_VERIFY_WITNESS_V2 again as its last term.</p>
+<p>On current master, the same OP_2 32-byte program already classifies as WITNESS_UNKNOWN. IsStandard already accepts WITNESS_UNKNOWN, so those outputs already relay. Consensus already succeeds on unknown witness versions when the version-specific flag is off. Mempool already rejects those spends via SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_WITNESS_PROGRAM.</p>
+<p>This tree additionally treats v2 as a defined CISA type. A wallet running this binary that uses a cisa() descriptor will pay to an output whose consensus spend, on every public chain in this binary, still takes the flag-off success path in VerifyWitnessProgram. A miner can include a garbage witness. Default receive remains tr.</p>
+  <div class="kicker">Code location</div><p class="loc">Listing 4: src/script/solver.cpp Solver (Lines 142-181)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">142</td><td class="src">TxoutType Solver(const CScript&amp; scriptPubKey, std::vector&lt;std::vector&lt;unsigned char&gt;&gt;&amp; vSolutionsRet)</td></tr><tr><td class="ln">143</td><td class="src">{</td></tr><tr><td class="ln">144</td><td class="src">    vSolutionsRet.clear();</td></tr><tr><td class="ln">145</td><td class="src"></td></tr><tr><td class="ln">146</td><td class="src">    // Shortcut for pay-to-script-hash, which are more constrained than the other types:</td></tr><tr><td class="ln">147</td><td class="src">    // it is always OP_HASH160 20 [20 byte hash] OP_EQUAL</td></tr><tr><td class="ln">148</td><td class="src">    if (scriptPubKey.IsPayToScriptHash())</td></tr><tr><td class="ln">149</td><td class="src">    {</td></tr><tr><td class="ln">150</td><td class="src">        std::vector&lt;unsigned char&gt; hashBytes(scriptPubKey.begin()+2, scriptPubKey.begin()+22);</td></tr><tr><td class="ln">151</td><td class="src">        vSolutionsRet.push_back(hashBytes);</td></tr><tr><td class="ln">152</td><td class="src">        return TxoutType::SCRIPTHASH;</td></tr><tr><td class="ln">153</td><td class="src">    }</td></tr><tr><td class="ln">154</td><td class="src"></td></tr><tr><td class="ln">155</td><td class="src">    int witnessversion;</td></tr><tr><td class="ln">156</td><td class="src">    std::vector&lt;unsigned char&gt; witnessprogram;</td></tr><tr><td class="ln">157</td><td class="src">    if (scriptPubKey.IsWitnessProgram(witnessversion, witnessprogram)) {</td></tr><tr><td class="ln">158</td><td class="src">        if (witnessversion == 0 &amp;&amp; witnessprogram.size() == WITNESS_V0_KEYHASH_SIZE) {</td></tr><tr><td class="ln">159</td><td class="src">            vSolutionsRet.push_back(std::move(witnessprogram));</td></tr><tr><td class="ln">160</td><td class="src">            return TxoutType::WITNESS_V0_KEYHASH;</td></tr><tr><td class="ln">161</td><td class="src">        }</td></tr><tr><td class="ln">162</td><td class="src">        if (witnessversion == 0 &amp;&amp; witnessprogram.size() == WITNESS_V0_SCRIPTHASH_SIZE) {</td></tr><tr><td class="ln">163</td><td class="src">            vSolutionsRet.push_back(std::move(witnessprogram));</td></tr><tr><td class="ln">164</td><td class="src">            return TxoutType::WITNESS_V0_SCRIPTHASH;</td></tr><tr><td class="ln">165</td><td class="src">        }</td></tr><tr><td class="ln">166</td><td class="src">        if (witnessversion == 1 &amp;&amp; witnessprogram.size() == WITNESS_V1_TAPROOT_SIZE) {</td></tr><tr><td class="ln">167</td><td class="src">            vSolutionsRet.push_back(std::move(witnessprogram));</td></tr><tr><td class="ln">168</td><td class="src">            return TxoutType::WITNESS_V1_TAPROOT;</td></tr><tr><td class="ln">169</td><td class="src">        }</td></tr><tr><td class="ln">170</td><td class="src">        if (witnessversion == 2 &amp;&amp; witnessprogram.size() == WITNESS_V2_CISA_SIZE) {</td></tr><tr><td class="ln">171</td><td class="src">            vSolutionsRet.push_back(std::move(witnessprogram));</td></tr><tr><td class="ln">172</td><td class="src">            return TxoutType::WITNESS_V2_CISA;</td></tr><tr><td class="ln">173</td><td class="src">        }</td></tr><tr><td class="ln">174</td><td class="src">        if (scriptPubKey.IsPayToAnchor()) {</td></tr><tr><td class="ln">175</td><td class="src">            return TxoutType::ANCHOR;</td></tr><tr><td class="ln">176</td><td class="src">        }</td></tr><tr><td class="ln">177</td><td class="src">        if (witnessversion != 0) {</td></tr><tr><td class="ln">178</td><td class="src">            vSolutionsRet.push_back(std::vector&lt;unsigned char&gt;{(unsigned char)witnessversion});</td></tr><tr><td class="ln">179</td><td class="src">            vSolutionsRet.push_back(std::move(witnessprogram));</td></tr><tr><td class="ln">180</td><td class="src">            return TxoutType::WITNESS_UNKNOWN;</td></tr><tr><td class="ln">181</td><td class="src">        }</td></tr></tbody></table></div><p class="loc">Listing 5: src/script/descriptor.cpp InferScript (Lines 2857-2896)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">2857</td><td class="src">    if ((txntype == TxoutType::WITNESS_V1_TAPROOT || txntype == TxoutType::WITNESS_V2_CISA) &amp;&amp; ctx == ParseScriptContext::TOP) {</td></tr><tr><td class="ln">2858</td><td class="src">        const bool cisa{txntype == TxoutType::WITNESS_V2_CISA};</td></tr><tr><td class="ln">2859</td><td class="src">        // Extract x-only pubkey from output.</td></tr><tr><td class="ln">2860</td><td class="src">        XOnlyPubKey pubkey;</td></tr><tr><td class="ln">2861</td><td class="src">        std::copy(data[0].begin(), data[0].end(), pubkey.begin());</td></tr><tr><td class="ln">2862</td><td class="src">        // Request spending data.</td></tr><tr><td class="ln">2863</td><td class="src">        TaprootSpendData tap;</td></tr><tr><td class="ln">2864</td><td class="src">        if (provider.GetTaprootSpendData(pubkey, tap)) {</td></tr><tr><td class="ln">2865</td><td class="src">            // If found, convert it back to tree form.</td></tr><tr><td class="ln">2866</td><td class="src">            auto tree = InferTaprootTree(tap, pubkey);</td></tr><tr><td class="ln">2867</td><td class="src">            if (tree) {</td></tr><tr><td class="ln">2868</td><td class="src">                // If that works, try to infer subdescriptors for all leaves.</td></tr><tr><td class="ln">2869</td><td class="src">                bool ok = true;</td></tr><tr><td class="ln">2870</td><td class="src">                std::vector&lt;std::unique_ptr&lt;DescriptorImpl&gt;&gt; subscripts; //!&lt; list of script subexpressions</td></tr><tr><td class="ln">2871</td><td class="src">                std::vector&lt;int&gt; depths; //!&lt; depth in the tree of each subexpression (same length subscripts)</td></tr><tr><td class="ln">2872</td><td class="src">                for (const auto&amp; [depth, script, leaf_ver] : *tree) {</td></tr><tr><td class="ln">2873</td><td class="src">                    std::unique_ptr&lt;DescriptorImpl&gt; subdesc;</td></tr><tr><td class="ln">2874</td><td class="src">                    if (leaf_ver == TAPROOT_LEAF_TAPSCRIPT) {</td></tr><tr><td class="ln">2875</td><td class="src">                        subdesc = InferScript(CScript(script.begin(), script.end()), ParseScriptContext::P2TR, provider);</td></tr><tr><td class="ln">2876</td><td class="src">                    }</td></tr><tr><td class="ln">2877</td><td class="src">                    if (!subdesc) {</td></tr><tr><td class="ln">2878</td><td class="src">                        ok = false;</td></tr><tr><td class="ln">2879</td><td class="src">                        break;</td></tr><tr><td class="ln">2880</td><td class="src">                    } else {</td></tr><tr><td class="ln">2881</td><td class="src">                        subscripts.push_back(std::move(subdesc));</td></tr><tr><td class="ln">2882</td><td class="src">                        depths.push_back(depth);</td></tr><tr><td class="ln">2883</td><td class="src">                    }</td></tr><tr><td class="ln">2884</td><td class="src">                }</td></tr><tr><td class="ln">2885</td><td class="src">                if (ok) {</td></tr><tr><td class="ln">2886</td><td class="src">                    auto key = InferXOnlyPubkey(tap.internal_key, ParseScriptContext::P2TR, provider);</td></tr><tr><td class="ln">2887</td><td class="src">                    return std::make_unique&lt;TRDescriptor&gt;(std::move(key), std::move(subscripts), std::move(depths), cisa);</td></tr><tr><td class="ln">2888</td><td class="src">                }</td></tr><tr><td class="ln">2889</td><td class="src">            }</td></tr><tr><td class="ln">2890</td><td class="src">        }</td></tr><tr><td class="ln">2891</td><td class="src">        // If the above doesn't work, construct a rawtr() or rawcisa() descriptor with just the encoded x-only pubkey.</td></tr><tr><td class="ln">2892</td><td class="src">        if (pubkey.IsFullyValid()) {</td></tr><tr><td class="ln">2893</td><td class="src">            auto key = InferXOnlyPubkey(pubkey, ParseScriptContext::P2TR, provider);</td></tr><tr><td class="ln">2894</td><td class="src">            if (key) {</td></tr><tr><td class="ln">2895</td><td class="src">                return std::make_unique&lt;RawTRDescriptor&gt;(std::move(key), cisa);</td></tr><tr><td class="ln">2896</td><td class="src">            }</td></tr></tbody></table></div><p class="loc">Listing 6: src/validation.cpp (Lines 2334-2337)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">2334</td><td class="src">    // Enforce witness v2 cross-input signature aggregation (BIP460)</td></tr><tr><td class="ln">2335</td><td class="src">    if (DeploymentActiveAt(block_index, chainman, Consensus::DEPLOYMENT_CISA)) {</td></tr><tr><td class="ln">2336</td><td class="src">        flags |= SCRIPT_VERIFY_WITNESS_V2;</td></tr><tr><td class="ln">2337</td><td class="src">    }</td></tr></tbody></table></div><p class="loc">Listing 7: src/policy/policy.h (Lines 98-111)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">98</td><td class="src"> * Mandatory script verification flags that all new transactions must comply with for</td></tr><tr><td class="ln">99</td><td class="src"> * them to be valid.</td></tr><tr><td class="ln">100</td><td class="src"> *</td></tr><tr><td class="ln">101</td><td class="src"> * Note that this does not affect consensus validity; see GetBlockScriptFlags()</td></tr><tr><td class="ln">102</td><td class="src"> * for that.</td></tr><tr><td class="ln">103</td><td class="src"> */</td></tr><tr><td class="ln">104</td><td class="src">inline constexpr script_verify_flags MANDATORY_SCRIPT_VERIFY_FLAGS{SCRIPT_VERIFY_P2SH |</td></tr><tr><td class="ln">105</td><td class="src">                                                             SCRIPT_VERIFY_DERSIG |</td></tr><tr><td class="ln">106</td><td class="src">                                                             SCRIPT_VERIFY_NULLDUMMY |</td></tr><tr><td class="ln">107</td><td class="src">                                                             SCRIPT_VERIFY_CHECKLOCKTIMEVERIFY |</td></tr><tr><td class="ln">108</td><td class="src">                                                             SCRIPT_VERIFY_CHECKSEQUENCEVERIFY |</td></tr><tr><td class="ln">109</td><td class="src">                                                             SCRIPT_VERIFY_WITNESS |</td></tr><tr><td class="ln">110</td><td class="src">                                                             SCRIPT_VERIFY_TAPROOT |</td></tr><tr><td class="ln">111</td><td class="src">                                                             SCRIPT_VERIFY_WITNESS_V2};</td></tr></tbody></table></div>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>Import or write a cisa() descriptor on this binary. Create a payment to that scriptPubKey on mainnet, testnet, testnet4, or signet. Solver returns WITNESS_V2_CISA. InferScript returns cisa() or rawcisa(). The output is standard, as WITNESS_UNKNOWN outputs already are on master.</li><li>Mine the payment. GetBlockScriptFlags does not set SCRIPT_VERIFY_WITNESS_V2 on those chains.</li><li>Spend with an empty witness or a random 64-byte witness. VerifyWitnessProgram hits the v2 branch, sees the flag is off, and returns success before the empty-witness check.</li><li>The spend is consensus-valid. Mempool still runs STANDARD_SCRIPT_VERIFY_FLAGS, so the spend does not relay. A miner can include it. Default wallet receive is still tr, so this path needs a cisa() descriptor.</li>
+  </ol>
+<div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:M/A:N/D:M/Y:N/R:N/S:U (6.3)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Keep v2 classified as WITNESS_UNKNOWN, and keep cisa() / rawcisa() out of InferScript, until DEPLOYMENT_CISA is active on that chain. Keep SCRIPT_VERIFY_WITNESS_V2 out of mandatory and standard flags until then. Before merge to master, assign DEPLOYMENT_CISA on mainnet, testnet, testnet4, and signet with a dedicated bit and explicit start/timeout. Drop the redundant SCRIPT_VERIFY_WITNESS_V2 term on STANDARD_SCRIPT_VERIFY_FLAGS. Regtest ALWAYS_ACTIVE can stay for development.</p>
+  <div class="kicker">Status</div>
+  <p>Open in the reviewed tree.</p>
+</article>
+
+<article class="finding" id="HACK-03">
+  <div class="finding-head">
+    <h3 class="finding-id">4.3 (HACK-03) PSBT MERGE DOES NOT REJECT CONFLICTING HALF-AGGREGATION SIGNATURES</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag medium">Medium (6.3)</span><span class="finding-tag">BIP460</span><span class="finding-tag">PSBT / combiner</span><span class="finding-tag">CB-03</span><span class="finding-tag">OPEN</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>PSBTInput::Merge copies m_cisa_halfagg_sig only when the destination field is empty. CISACompatible conflicts on m_cisa_mode, m_cisa_fullagg_pubnonce, and m_cisa_fullagg_partial_sig. Two different 64-byte half-agg signatures on the same input are treated as compatible. The first value is kept. A combiner can silently drop one signer's half-agg signature. FinalizeCISAInputs then builds the group over mixed BIP340 material. The user believes both signed.</p>
+  <div class="kicker">Code location</div><p class="loc">Listing 8: src/psbt.cpp (Lines 473-487)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">473</td><td class="src">    if (!m_cisa_mode) m_cisa_mode = input.m_cisa_mode;</td></tr><tr><td class="ln">474</td><td class="src">    if (m_cisa_halfagg_sig.empty()) m_cisa_halfagg_sig = input.m_cisa_halfagg_sig;</td></tr><tr><td class="ln">475</td><td class="src">    if (m_cisa_fullagg_pubnonce.empty()) m_cisa_fullagg_pubnonce = input.m_cisa_fullagg_pubnonce;</td></tr><tr><td class="ln">476</td><td class="src">    if (m_cisa_fullagg_partial_sig.IsNull()) m_cisa_fullagg_partial_sig = input.m_cisa_fullagg_partial_sig;</td></tr><tr><td class="ln">477</td><td class="src">    if (sequence == std::nullopt &amp;&amp; input.sequence != std::nullopt) sequence = input.sequence;</td></tr><tr><td class="ln">478</td><td class="src">    if (time_locktime == std::nullopt &amp;&amp; input.time_locktime != std::nullopt) time_locktime = input.time_locktime;</td></tr><tr><td class="ln">479</td><td class="src">    if (height_locktime == std::nullopt &amp;&amp; input.height_locktime != std::nullopt) height_locktime = input.height_locktime;</td></tr><tr><td class="ln">480</td><td class="src">}</td></tr><tr><td class="ln">481</td><td class="src"></td></tr><tr><td class="ln">482</td><td class="src">bool PSBTInput::CISACompatible(const PSBTInput&amp; input) const</td></tr><tr><td class="ln">483</td><td class="src">{</td></tr><tr><td class="ln">484</td><td class="src">    if (m_cisa_mode &amp;&amp; input.m_cisa_mode &amp;&amp; m_cisa_mode != input.m_cisa_mode) return false;</td></tr><tr><td class="ln">485</td><td class="src">    if (!m_cisa_fullagg_pubnonce.empty() &amp;&amp; !input.m_cisa_fullagg_pubnonce.empty() &amp;&amp; m_cisa_fullagg_pubnonce != input.m_cisa_fullagg_pubnonce) return false;</td></tr><tr><td class="ln">486</td><td class="src">    return m_cisa_fullagg_partial_sig.IsNull() || input.m_cisa_fullagg_partial_sig.IsNull() || m_cisa_fullagg_partial_sig == input.m_cisa_fullagg_partial_sig;</td></tr><tr><td class="ln">487</td><td class="src">}</td></tr></tbody></table></div>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>Build PSBT A for a 2-input half-agg transaction. Set input 0 m_cisa_halfagg_sig to Alice's 64-byte signature.</li><li>Build PSBT B for the same unsigned transaction. Set input 0 m_cisa_halfagg_sig to Bob's 64-byte signature, different bytes from Alice's.</li><li>Merge B into A. CISACompatible returns true. Merge keeps Alice's value because the destination field is already non-empty.</li><li>On this binary, <code>combinepsbt([A, B])</code> succeeds and keeps A's signature. <code>combinepsbt([B, A])</code> keeps B's. wallet_cisa.py already rejects a conflicting full-agg nonce with PSBTs not compatible. Half-agg signatures have no such check.</li>
+  </ol>
+<div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:M/A:M/D:N/Y:N/R:N/S:U (6.3)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Treat m_cisa_halfagg_sig like the full-agg partial sig in CISACompatible: if both are present and unequal, return false.</p>
+  <div class="kicker">Status</div>
+  <p>Open in the reviewed tree.</p>
+</article>
+
+<article class="finding" id="HACK-04">
+  <div class="finding-head">
+    <h3 class="finding-id">4.4 (HACK-04) FINALIZECISAINPUTS SKIPS ALREADY-SIGNED MEMBERS AND CAN EMIT A SECOND GROUP</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag medium">Medium (5.7)</span><span class="finding-tag">BIP460</span><span class="finding-tag">PSBT / finalizer</span><span class="finding-tag">CB-04</span><span class="finding-tag">OPEN</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>FinalizeCISAInputs walks inputs with a given marker and continues past any PSBTInputSigned input. Consensus VerifyCISATransaction collects every marked keypath in input order and rejects a member after final_seen. If a later same-mode input is missing a signature, the walk aborts and writes nothing. If input 0 already has a 1-input final witness and input 1 is then marked half-agg with a signature, the loop skips input 0 and writes a new 1-input final on input 1. Two finals of the same mode. Validation returns SCRIPT_ERR_CISA_GROUP_INVALID. The extracted transaction cannot be mined.</p>
+  <div class="kicker">Code location</div><p class="loc">Listing 9: src/psbt.cpp (Lines 844-860)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">844</td><td class="src">void FinalizeCISAInputs(PartiallySignedTransaction&amp; psbt, const PrecomputedTransactionData&amp; txdata)</td></tr><tr><td class="ln">845</td><td class="src">{</td></tr><tr><td class="ln">846</td><td class="src">    std::optional&lt;CMutableTransaction&gt; unsigned_tx = psbt.GetUnsignedTx();</td></tr><tr><td class="ln">847</td><td class="src">    if (!unsigned_tx || !txdata.m_spent_outputs_ready) return;</td></tr><tr><td class="ln">848</td><td class="src"></td></tr><tr><td class="ln">849</td><td class="src">    for (const uint8_t marker : {CISA_MARKER_HALFAGG, CISA_MARKER_FULLAGG}) {</td></tr><tr><td class="ln">850</td><td class="src">        std::vector&lt;PSBTInput*&gt; group;</td></tr><tr><td class="ln">851</td><td class="src">        std::vector&lt;XOnlyPubKey&gt; pubkeys;</td></tr><tr><td class="ln">852</td><td class="src">        std::vector&lt;uint256&gt; msgs;</td></tr><tr><td class="ln">853</td><td class="src">        std::vector&lt;uint8_t&gt; sighash_types;</td></tr><tr><td class="ln">854</td><td class="src">        std::vector&lt;std::vector&lt;uint8_t&gt;&gt; sigs; // 64-byte signatures for half-agg, pubnonces for full-agg</td></tr><tr><td class="ln">855</td><td class="src">        std::vector&lt;uint256&gt; partial_sigs;</td></tr><tr><td class="ln">856</td><td class="src">        bool complete{true};</td></tr><tr><td class="ln">857</td><td class="src">        for (size_t i = 0; i &lt; psbt.inputs.size() &amp;&amp; complete; ++i) {</td></tr><tr><td class="ln">858</td><td class="src">            PSBTInput&amp; input = psbt.inputs[i];</td></tr><tr><td class="ln">859</td><td class="src">            if (input.m_cisa_mode != marker || PSBTInputSigned(input)) continue;</td></tr><tr><td class="ln">860</td><td class="src">            CTxOut utxo;</td></tr></tbody></table></div><p class="loc">Listing 10: src/script/interpreter.cpp (Lines 2249-2254)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">2249</td><td class="src">        AggGroup&amp; group = *parsed-&gt;marker == CISA_MARKER_HALFAGG ? halfagg : fullagg;</td></tr><tr><td class="ln">2250</td><td class="src">        // No group members are allowed after the group's final input</td></tr><tr><td class="ln">2251</td><td class="src">        if (group.final_seen) return set_error(serror, SCRIPT_ERR_CISA_GROUP_INVALID);</td></tr><tr><td class="ln">2252</td><td class="src">        group.inputs.push_back({i, parsed-&gt;sighash_type, XOnlyPubKey{witprog}, has_annex, annex_hash});</td></tr><tr><td class="ln">2253</td><td class="src">        group.aggsig.insert(group.aggsig.end(), parsed-&gt;signature.begin(), parsed-&gt;signature.end());</td></tr><tr><td class="ln">2254</td><td class="src">        group.final_seen = parsed-&gt;is_final;</td></tr></tbody></table></div>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>Build a 2-input half-agg PSBT and sign both inputs without finalizing.</li><li>Clear input 1's cisa_mode and half-agg signature. Finalize. Input 0 gets a 65-byte 1-input final. Leaving input 1 in half-agg mode without a signature makes FinalizeCISAInputs abort the group and write nothing.</li><li>Restore input 1's mode and signature. Finalize again. The loop skips input 0 because PSBTInputSigned is true, and writes a second 65-byte final on input 1. finalizepsbt reports complete=true.</li><li>On this binary, <code>testmempoolaccept</code> rejects with <code>mempool-script-verify-flag-failed (Invalid CISA aggregation group structure)</code>.</li>
+  </ol>
+<div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:L/A:M/D:N/Y:N/R:N/S:U (5.7)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Do not skip PSBTInputSigned members of the same mode. Parse an existing CISA witness back into the group, or refuse to finalize when any member already has a final witness that is not this group's witness.</p>
+  <div class="kicker">Status</div>
+  <p>Open in the reviewed tree.</p>
+</article>
+
+<article class="finding" id="HACK-05">
+  <div class="finding-head">
+    <h3 class="finding-id">4.5 (HACK-05) HIDINGSIGNINGPROVIDER EXPOSES FULL-AGGREGATION SECNONCES</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag medium">Medium (5.0)</span><span class="finding-tag">BIP460</span><span class="finding-tag">Wallet / secrets</span><span class="finding-tag">CB-07</span><span class="finding-tag">OPEN</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>GetKey on HidingSigningProvider returns false when m_hide_secret is set. SetCISASecNonce, GetCISASecNonce, and DeleteCISASession always forward to the inner provider. SignPSBTInput constructs HidingSigningProvider(keys, hide_secret=!options.sign, ...). The updater path (options.sign false) therefore still reads, overwrites, or deletes a DahLIAS secnonce. The header on FullAggSecNonce states that reusing a secnonce leaks the private key. CreateFullAggPartialSig invalidates the nonce after every Sign call.</p>
+<p>CreateCISAFullAggPartialSig also needs GetKeyByXOnly, which hiding blocks, so the current sign path does not complete through a hiding provider. The updater API still hands the secret out. Delete under a concurrent signer burns the session. A copy of the nonce plus a second Sign is a key leak if a caller uses GetCISASecNonce on that hiding provider.</p>
+  <div class="kicker">Code location</div><p class="loc">Listing 11: src/wallet/scriptpubkeyman.cpp (Lines 1453-1456)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">1453</td><td class="src">        const auto sign_result = SignPSBTInput(HidingSigningProvider(keys.get(), /*hide_secret=*/!options.sign, /*hide_origin=*/!options.bip32_derivs), psbtx, i, &amp;txdata, options, /*out_sigdata=*/nullptr);</td></tr><tr><td class="ln">1454</td><td class="src">        if (!sign_result.has_value() &amp;&amp; sign_result.error() != PSBTError::INCOMPLETE) {</td></tr><tr><td class="ln">1455</td><td class="src">            return sign_result.error();</td></tr><tr><td class="ln">1456</td><td class="src">        }</td></tr></tbody></table></div><p class="loc">Listing 12: src/script/signingprovider.cpp (Lines 42-46)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">42</td><td class="src">bool HidingSigningProvider::GetKey(const CKeyID&amp; keyid, CKey&amp; key) const</td></tr><tr><td class="ln">43</td><td class="src">{</td></tr><tr><td class="ln">44</td><td class="src">    if (m_hide_secret) return false;</td></tr><tr><td class="ln">45</td><td class="src">    return m_provider-&gt;GetKey(keyid, key);</td></tr><tr><td class="ln">46</td><td class="src">}</td></tr></tbody></table></div><p class="loc">Listing 13: src/script/signingprovider.cpp (Lines 88-101)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">88</td><td class="src">void HidingSigningProvider::SetCISASecNonce(const uint256&amp; id, FullAggSecNonce&amp;&amp; nonce) const</td></tr><tr><td class="ln">89</td><td class="src">{</td></tr><tr><td class="ln">90</td><td class="src">    m_provider-&gt;SetCISASecNonce(id, std::move(nonce));</td></tr><tr><td class="ln">91</td><td class="src">}</td></tr><tr><td class="ln">92</td><td class="src"></td></tr><tr><td class="ln">93</td><td class="src">std::optional&lt;std::reference_wrapper&lt;FullAggSecNonce&gt;&gt; HidingSigningProvider::GetCISASecNonce(const uint256&amp; session_id) const</td></tr><tr><td class="ln">94</td><td class="src">{</td></tr><tr><td class="ln">95</td><td class="src">    return m_provider-&gt;GetCISASecNonce(session_id);</td></tr><tr><td class="ln">96</td><td class="src">}</td></tr><tr><td class="ln">97</td><td class="src"></td></tr><tr><td class="ln">98</td><td class="src">void HidingSigningProvider::DeleteCISASession(const uint256&amp; session_id) const</td></tr><tr><td class="ln">99</td><td class="src">{</td></tr><tr><td class="ln">100</td><td class="src">    m_provider-&gt;DeleteCISASession(session_id);</td></tr><tr><td class="ln">101</td><td class="src">}</td></tr></tbody></table></div>
+  <div class="kicker">Proof of concept</div>
+  <ol>
+    <li>Construct a PSBT updater call with options.sign false. SignPSBTInput wraps the provider in HidingSigningProvider with hide_secret true.</li><li>Call GetCISASecNonce on that hiding provider with a live session id. The call forwards to the inner provider and returns a FullAggSecNonce whose Get() yields a mutable secp256k1_fullagg_secnonce*.</li><li>Copy that nonce and Sign a second time, or DeleteCISASession while another signer is in CreateFullAggPartialSig. The first is a key leak if Sign runs twice on the same nonce. The second burns the session.</li>
+  </ol>
+<div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:M/I:N/A:N/D:N/Y:N/R:N/S:U (5.0)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Gate Get, Set, and Delete CISA secnonce on !m_hide_secret, matching GetKey. Make FullAggSecNonce::Get() non-const.</p>
+  <div class="kicker">Status</div>
+  <p>Open in the reviewed tree.</p>
+</article>
+
+<article class="finding" id="HACK-06">
+  <div class="finding-head">
+    <h3 class="finding-id">4.6 (HACK-06) CISACHECK NEVER USES THE SIGNATURE CACHE</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag low">Low (2.5)</span><span class="finding-tag">BIP460</span><span class="finding-tag">Validation / cache</span><span class="finding-tag">CB-05</span><span class="finding-tag">OPEN</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>CScriptCheck::operator() verifies through CachingTransactionSignatureChecker and the ValidationCache signature cache. CISACheck::operator() calls VerifyCISATransaction with no SignatureCache. The CISACheck constructor stores only the transaction, spent outputs, flags, and precomputed txdata. Reconnect of a block that missed the script-execution cache repeats the full aggregate EC verify. Complexity stays O(n) in the number of aggregated inputs, the same order as n Schnorr checks, without a signature-cache hit on (aggsig, pubkeys, msgs).</p>
+  <div class="kicker">Code location</div><p class="loc">Listing 14: src/validation.cpp (Lines 2013-2032)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">2013</td><td class="src">std::optional&lt;std::pair&lt;ScriptError, std::string&gt;&gt; CScriptCheck::operator()() {</td></tr><tr><td class="ln">2014</td><td class="src">    const CScript &amp;scriptSig = ptxTo-&gt;vin[nIn].scriptSig;</td></tr><tr><td class="ln">2015</td><td class="src">    const CScriptWitness *witness = &amp;ptxTo-&gt;vin[nIn].scriptWitness;</td></tr><tr><td class="ln">2016</td><td class="src">    ScriptError error{SCRIPT_ERR_UNKNOWN_ERROR};</td></tr><tr><td class="ln">2017</td><td class="src">    if (VerifyScript(scriptSig, m_tx_out.scriptPubKey, witness, m_flags, CachingTransactionSignatureChecker(ptxTo, nIn, m_tx_out.nValue, cacheStore, *m_signature_cache, *txdata), &amp;error)) {</td></tr><tr><td class="ln">2018</td><td class="src">        return std::nullopt;</td></tr><tr><td class="ln">2019</td><td class="src">    } else {</td></tr><tr><td class="ln">2020</td><td class="src">        auto debug_str = strprintf("input %i of %s (wtxid %s), spending %s:%i", nIn, ptxTo-&gt;GetHash().ToString(), ptxTo-&gt;GetWitnessHash().ToString(), ptxTo-&gt;vin[nIn].prevout.hash.ToString(), ptxTo-&gt;vin[nIn].prevout.n);</td></tr><tr><td class="ln">2021</td><td class="src">        return std::make_pair(error, std::move(debug_str));</td></tr><tr><td class="ln">2022</td><td class="src">    }</td></tr><tr><td class="ln">2023</td><td class="src">}</td></tr><tr><td class="ln">2024</td><td class="src"></td></tr><tr><td class="ln">2025</td><td class="src">std::optional&lt;std::pair&lt;ScriptError, std::string&gt;&gt; CISACheck::operator()()</td></tr><tr><td class="ln">2026</td><td class="src">{</td></tr><tr><td class="ln">2027</td><td class="src">    ScriptError error{SCRIPT_ERR_UNKNOWN_ERROR};</td></tr><tr><td class="ln">2028</td><td class="src">    if (VerifyCISATransaction(*m_tx, *m_spent_outputs, m_flags, *m_txdata, &amp;error)) {</td></tr><tr><td class="ln">2029</td><td class="src">        return std::nullopt;</td></tr><tr><td class="ln">2030</td><td class="src">    }</td></tr><tr><td class="ln">2031</td><td class="src">    auto debug_str = strprintf("CISA aggregate verification of %s (wtxid %s)", m_tx-&gt;GetHash().ToString(), m_tx-&gt;GetWitnessHash().ToString());</td></tr><tr><td class="ln">2032</td><td class="src">    return std::make_pair(error, std::move(debug_str));</td></tr></tbody></table></div><p class="loc">Listing 15: src/validation.h (Lines 365-375)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">365</td><td class="src">class CISACheck</td></tr><tr><td class="ln">366</td><td class="src">{</td></tr><tr><td class="ln">367</td><td class="src">private:</td></tr><tr><td class="ln">368</td><td class="src">    const CTransaction* m_tx;</td></tr><tr><td class="ln">369</td><td class="src">    const std::vector&lt;CTxOut&gt;* m_spent_outputs;</td></tr><tr><td class="ln">370</td><td class="src">    script_verify_flags m_flags;</td></tr><tr><td class="ln">371</td><td class="src">    const PrecomputedTransactionData* m_txdata;</td></tr><tr><td class="ln">372</td><td class="src"></td></tr><tr><td class="ln">373</td><td class="src">public:</td></tr><tr><td class="ln">374</td><td class="src">    CISACheck(const CTransaction&amp; tx, const std::vector&lt;CTxOut&gt;&amp; spent_outputs, script_verify_flags flags, const PrecomputedTransactionData&amp; txdata)</td></tr><tr><td class="ln">375</td><td class="src">        : m_tx(&amp;tx), m_spent_outputs(&amp;spent_outputs), m_flags(flags), m_txdata(&amp;txdata) {}</td></tr></tbody></table></div>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:N/A:L/D:N/Y:N/R:N/S:U (2.5)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Key aggregate verifies through the signature cache on (aggsig, pubkeys, msgs), matching CScriptCheck.</p>
+  <div class="kicker">Status</div>
+  <p>Open in the reviewed tree.</p>
+</article>
+
+<article class="finding" id="HACK-07">
+  <div class="finding-head">
+    <h3 class="finding-id">4.7 (HACK-07) SIGHASH_SINGLE AND HASHTYPE FAILURES ARE REPORTED AS CISA AGGREGATE-VERIFY FAILURES</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag low">Low (2.5)</span><span class="finding-tag">BIP460</span><span class="finding-tag">Witness / errors</span><span class="finding-tag">CB-06</span><span class="finding-tag">OPEN</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>verify_group in VerifyCISATransaction returns false when SignatureHashSchnorr fails, then the caller sets SCRIPT_ERR_CISA_VERIFY_FAILED. SignatureHashSchnorr fails for SIGHASH_SINGLE when in_pos &gt;= vout.size() and for a bad hash_type. Taproot maps the same failure to SCRIPT_ERR_SCHNORR_SIG_HASHTYPE. ParseCISAWitness already rejects bad explicit sighash bytes, so the remaining case is SIGHASH_SINGLE with no matching output. The transaction is still invalid. RPC reject reasons and tests that match on CISA aggregate signature verification failed hide a sighash-single bug.</p>
+  <div class="kicker">Code location</div><p class="loc">Listing 16: src/script/interpreter.cpp (Lines 2261-2287)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">2261</td><td class="src">    // Pass 3: compute the signature messages and verify the aggregate signatures</td></tr><tr><td class="ln">2262</td><td class="src">    const auto verify_group = [&amp;](const AggGroup&amp; group, uint8_t marker) {</td></tr><tr><td class="ln">2263</td><td class="src">        const size_t n = group.inputs.size();</td></tr><tr><td class="ln">2264</td><td class="src">        std::vector&lt;XOnlyPubKey&gt; pubkeys(n);</td></tr><tr><td class="ln">2265</td><td class="src">        std::vector&lt;uint256&gt; msgs(n);</td></tr><tr><td class="ln">2266</td><td class="src">        for (size_t j = 0; j &lt; n; j++) {</td></tr><tr><td class="ln">2267</td><td class="src">            const AggInputInfo&amp; info = group.inputs[j];</td></tr><tr><td class="ln">2268</td><td class="src">            pubkeys[j] = info.pubkey;</td></tr><tr><td class="ln">2269</td><td class="src">            ScriptExecutionData execdata;</td></tr><tr><td class="ln">2270</td><td class="src">            execdata.m_annex_init = true;</td></tr><tr><td class="ln">2271</td><td class="src">            execdata.m_annex_present = info.has_annex;</td></tr><tr><td class="ln">2272</td><td class="src">            if (info.has_annex) execdata.m_annex_hash = info.annex_hash;</td></tr><tr><td class="ln">2273</td><td class="src">            execdata.m_cisa_agg_mode = marker;</td></tr><tr><td class="ln">2274</td><td class="src">            if (!SignatureHashSchnorr(msgs[j], execdata, tx, info.input_index, info.sighash_type,</td></tr><tr><td class="ln">2275</td><td class="src">                                      SigVersion::WITNESS_V2_KEYPATH, txdata, MissingDataBehavior::FAIL)) {</td></tr><tr><td class="ln">2276</td><td class="src">                return false;</td></tr><tr><td class="ln">2277</td><td class="src">            }</td></tr><tr><td class="ln">2278</td><td class="src">        }</td></tr><tr><td class="ln">2279</td><td class="src">        if (marker == CISA_MARKER_HALFAGG) return VerifyHalfAggSchnorr(pubkeys, msgs, group.aggsig);</td></tr><tr><td class="ln">2280</td><td class="src">        return VerifyFullAggSchnorr(pubkeys, msgs, group.aggsig);</td></tr><tr><td class="ln">2281</td><td class="src">    };</td></tr><tr><td class="ln">2282</td><td class="src"></td></tr><tr><td class="ln">2283</td><td class="src">    if (!halfagg.inputs.empty() &amp;&amp; !verify_group(halfagg, CISA_MARKER_HALFAGG)) {</td></tr><tr><td class="ln">2284</td><td class="src">        return set_error(serror, SCRIPT_ERR_CISA_VERIFY_FAILED);</td></tr><tr><td class="ln">2285</td><td class="src">    }</td></tr><tr><td class="ln">2286</td><td class="src">    if (!fullagg.inputs.empty() &amp;&amp; !verify_group(fullagg, CISA_MARKER_FULLAGG)) {</td></tr><tr><td class="ln">2287</td><td class="src">        return set_error(serror, SCRIPT_ERR_CISA_VERIFY_FAILED);</td></tr></tbody></table></div>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:L/A:N/D:N/Y:N/R:N/S:U (2.5)</p>
+  <div class="kicker">Recommendation</div>
+  <p>If SignatureHashSchnorr fails, set SCRIPT_ERR_WITNESS_V2_INVALID_SIGHASH. Use SCRIPT_ERR_CISA_VERIFY_FAILED only when VerifyHalfAggSchnorr or VerifyFullAggSchnorr returns false.</p>
+  <div class="kicker">Status</div>
+  <p>Open in the reviewed tree.</p>
+</article>
+
+<article class="finding" id="HACK-08">
+  <div class="finding-head">
+    <h3 class="finding-id">4.8 (HACK-08) CISAWITNESS DOCUMENTS THAT OPT-OUT SIGHASH IS NOT EXTRACTED, THEN ALWAYS STORES SIGHASH_DEFAULT</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag info">Informational (0.0)</span><span class="finding-tag">BIP460</span><span class="finding-tag">Witness / comments</span><span class="finding-tag">CB-08</span><span class="finding-tag">OPEN</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>The CISAWitness comment says sighash_type is SIGHASH_DEFAULT unless an explicit sighash byte is present, and that opt-out inputs do not extract the sighash byte. ParseCISAWitness returns sighash_type=SIGHASH_DEFAULT for every 64-byte or non-marker 65-byte element, including a 65-byte BIP341 signature whose last byte is a real hashtype. VerifyCISATransaction skips opt-out inputs, so consensus does not read that field today. A later patch that uses CISAWitness::sighash_type for an opt-out input hashes the wrong message.</p>
+  <div class="kicker">Code location</div><p class="loc">Listing 17: src/script/interpreter.h (Lines 394-408)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">394</td><td class="src">/** A parsed witness v2 keypath witness element (BIP460). */</td></tr><tr><td class="ln">395</td><td class="src">struct CISAWitness {</td></tr><tr><td class="ln">396</td><td class="src">    //! Marker of the input's group (CISA_MARKER_HALFAGG/FULLAGG), std::nullopt</td></tr><tr><td class="ln">397</td><td class="src">    //! for opted-out inputs. Only final inputs carry the marker byte, members</td></tr><tr><td class="ln">398</td><td class="src">    //! are classified by element length.</td></tr><tr><td class="ln">399</td><td class="src">    std::optional&lt;uint8_t&gt; marker;</td></tr><tr><td class="ln">400</td><td class="src">    bool is_final;</td></tr><tr><td class="ln">401</td><td class="src">    //! SIGHASH_DEFAULT unless an explicit sighash byte is present. Not</td></tr><tr><td class="ln">402</td><td class="src">    //! extracted for opted-out inputs: their sighash byte stays part of the</td></tr><tr><td class="ln">403</td><td class="src">    //! signature and is interpreted by the BIP341 rules.</td></tr><tr><td class="ln">404</td><td class="src">    uint8_t sighash_type;</td></tr><tr><td class="ln">405</td><td class="src">    //! Signature data of an aggregated input, entire BIP341 signature of an</td></tr><tr><td class="ln">406</td><td class="src">    //! opted-out input. Points into the element passed to ParseCISAWitness().</td></tr><tr><td class="ln">407</td><td class="src">    std::span&lt;const unsigned char&gt; signature;</td></tr><tr><td class="ln">408</td><td class="src">};</td></tr></tbody></table></div><p class="loc">Listing 18: src/script/interpreter.cpp (Lines 1945-1949)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">1945</td><td class="src">std::optional&lt;CISAWitness&gt; ParseCISAWitness(std::span&lt;const unsigned char&gt; elem, ScriptError* serror)</td></tr><tr><td class="ln">1946</td><td class="src">{</td></tr><tr><td class="ln">1947</td><td class="src">    // Opted-out inputs carry a plain BIP341 signature.</td></tr><tr><td class="ln">1948</td><td class="src">    if (elem.size() == 64 || (elem.size() == 65 &amp;&amp; elem.back() != CISA_MARKER_HALFAGG &amp;&amp; elem.back() != CISA_MARKER_FULLAGG)) {</td></tr><tr><td class="ln">1949</td><td class="src">        return CISAWitness{/*marker=*/std::nullopt, /*is_final=*/false, /*sighash_type=*/SIGHASH_DEFAULT, /*signature=*/elem};</td></tr></tbody></table></div>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:N/A:N/D:N/Y:N/R:N/S:U (0.0)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Set sighash_type from elem.back() when size is 65, or store std::optional and leave it empty for opt-out so it cannot be used.</p>
+  <div class="kicker">Status</div>
+  <p>Open in the reviewed tree.</p>
+</article>
+
+<article class="finding" id="HACK-09">
+  <div class="finding-head">
+    <h3 class="finding-id">4.9 (HACK-09) CHECKINPUTSCRIPTS UNDER-RESERVES THE CHECK QUEUE BY ONE</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag info">Informational (0.0)</span><span class="finding-tag">BIP460</span><span class="finding-tag">Validation / queue</span><span class="finding-tag">CB-05b</span><span class="finding-tag">OPEN</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>When pvChecks is non-null, CheckInputScripts reserves tx.vin.size() then emplaces one CISACheck plus n CScriptChecks. The vector reallocates once on the parallel check path for every CISA transaction. The extra copy is one ValidationCheck.</p>
+  <div class="kicker">Code location</div><p class="loc">Listing 19: src/validation.cpp (Lines 2098-2100)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">2098</td><td class="src">    if (pvChecks) {</td></tr><tr><td class="ln">2099</td><td class="src">        pvChecks-&gt;reserve(tx.vin.size());</td></tr><tr><td class="ln">2100</td><td class="src">    }</td></tr></tbody></table></div><p class="loc">Listing 20: src/validation.cpp (Lines 2133-2136)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">2133</td><td class="src">    if ((flags &amp; SCRIPT_VERIFY_WITNESS_V2) &amp;&amp; SpendsAggregatedWitnessV2Inputs(tx, txdata)) {</td></tr><tr><td class="ln">2134</td><td class="src">        CISACheck check(tx, txdata.m_spent_outputs, flags, txdata);</td></tr><tr><td class="ln">2135</td><td class="src">        if (pvChecks) {</td></tr><tr><td class="ln">2136</td><td class="src">            pvChecks-&gt;emplace_back(std::move(check));</td></tr></tbody></table></div>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:N/A:N/D:N/Y:N/R:N/S:U (0.0)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Reserve tx.vin.size()+1 when the CISA check will be queued.</p>
+  <div class="kicker">Status</div>
+  <p>Open in the reviewed tree.</p>
+</article>
+
+<article class="finding" id="HACK-10">
+  <div class="finding-head">
+    <h3 class="finding-id">4.10 (HACK-10) CORE VENDORS UNMERGED SECP256K1 HALFAGG AND FULLAGG MODULES</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag info">Informational (0.0)</span><span class="finding-tag">BIP460</span><span class="finding-tag">Dependencies</span><span class="finding-tag">CB-09</span><span class="finding-tag">OPEN</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>The PR squashes bitcoin-core/secp256k1#1566 (halfagg) and #1754 (fullagg) into src/secp256k1, including a musig session_impl refactor into nonce_common. Those PRs are unmerged on the secp256k1 repository. Core consensus verify calls secp256k1_schnorrsig_aggverify from VerifyHalfAggSchnorr and secp256k1_fullagg_verify from VerifyFullAggSchnorr in pubkey.cpp. A later secp rebase can change consensus bytes. Musig nonce sharing can regress existing MuSig2 signing.</p>
+  <div class="kicker">Code location</div><p class="loc">Listing 21: src/pubkey.cpp (Lines 246-268)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">246</td><td class="src">bool VerifyHalfAggSchnorr(const std::vector&lt;XOnlyPubKey&gt;&amp; pubkeys, const std::vector&lt;uint256&gt;&amp; msgs, std::span&lt;const unsigned char&gt; aggsig)</td></tr><tr><td class="ln">247</td><td class="src">{</td></tr><tr><td class="ln">248</td><td class="src">    assert(pubkeys.size() == msgs.size());</td></tr><tr><td class="ln">249</td><td class="src">    const size_t n = pubkeys.size();</td></tr><tr><td class="ln">250</td><td class="src">    if (n == 0 || aggsig.size() != (n + 1) * 32) return false;</td></tr><tr><td class="ln">251</td><td class="src"></td></tr><tr><td class="ln">252</td><td class="src">    std::vector&lt;secp256k1_xonly_pubkey&gt; secp_pubkeys(n);</td></tr><tr><td class="ln">253</td><td class="src">    std::vector&lt;unsigned char&gt; flat_msgs(n * 32);</td></tr><tr><td class="ln">254</td><td class="src">    for (size_t i = 0; i &lt; n; i++) {</td></tr><tr><td class="ln">255</td><td class="src">        if (!secp256k1_xonly_pubkey_parse(secp256k1_context_static, &amp;secp_pubkeys[i], pubkeys[i].data())) {</td></tr><tr><td class="ln">256</td><td class="src">            return false;</td></tr><tr><td class="ln">257</td><td class="src">        }</td></tr><tr><td class="ln">258</td><td class="src">        memcpy(flat_msgs.data() + i * 32, msgs[i].begin(), 32);</td></tr><tr><td class="ln">259</td><td class="src">    }</td></tr><tr><td class="ln">260</td><td class="src"></td></tr><tr><td class="ln">261</td><td class="src">    return secp256k1_schnorrsig_aggverify(</td></tr><tr><td class="ln">262</td><td class="src">        secp256k1_context_static,</td></tr><tr><td class="ln">263</td><td class="src">        secp_pubkeys.data(),</td></tr><tr><td class="ln">264</td><td class="src">        flat_msgs.data(),</td></tr><tr><td class="ln">265</td><td class="src">        n,</td></tr><tr><td class="ln">266</td><td class="src">        aggsig.data(),</td></tr><tr><td class="ln">267</td><td class="src">        aggsig.size());</td></tr><tr><td class="ln">268</td><td class="src">}</td></tr></tbody></table></div><p class="loc">Listing 22: src/pubkey.cpp (Lines 270-293)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">270</td><td class="src">bool VerifyFullAggSchnorr(const std::vector&lt;XOnlyPubKey&gt;&amp; pubkeys, const std::vector&lt;uint256&gt;&amp; msgs, std::span&lt;const unsigned char&gt; sig64)</td></tr><tr><td class="ln">271</td><td class="src">{</td></tr><tr><td class="ln">272</td><td class="src">    assert(pubkeys.size() == msgs.size());</td></tr><tr><td class="ln">273</td><td class="src">    const size_t n = pubkeys.size();</td></tr><tr><td class="ln">274</td><td class="src">    if (n == 0 || sig64.size() != 64) return false;</td></tr><tr><td class="ln">275</td><td class="src"></td></tr><tr><td class="ln">276</td><td class="src">    std::vector&lt;secp256k1_xonly_pubkey&gt; secp_pubkeys(n);</td></tr><tr><td class="ln">277</td><td class="src">    std::vector&lt;const secp256k1_xonly_pubkey*&gt; pubkey_ptrs(n);</td></tr><tr><td class="ln">278</td><td class="src">    std::vector&lt;const unsigned char*&gt; msg_ptrs(n);</td></tr><tr><td class="ln">279</td><td class="src">    for (size_t i = 0; i &lt; n; i++) {</td></tr><tr><td class="ln">280</td><td class="src">        if (!secp256k1_xonly_pubkey_parse(secp256k1_context_static, &amp;secp_pubkeys[i], pubkeys[i].data())) {</td></tr><tr><td class="ln">281</td><td class="src">            return false;</td></tr><tr><td class="ln">282</td><td class="src">        }</td></tr><tr><td class="ln">283</td><td class="src">        pubkey_ptrs[i] = &amp;secp_pubkeys[i];</td></tr><tr><td class="ln">284</td><td class="src">        msg_ptrs[i] = msgs[i].begin();</td></tr><tr><td class="ln">285</td><td class="src">    }</td></tr><tr><td class="ln">286</td><td class="src"></td></tr><tr><td class="ln">287</td><td class="src">    return secp256k1_fullagg_verify(</td></tr><tr><td class="ln">288</td><td class="src">        secp256k1_context_static,</td></tr><tr><td class="ln">289</td><td class="src">        sig64.data(),</td></tr><tr><td class="ln">290</td><td class="src">        pubkey_ptrs.data(),</td></tr><tr><td class="ln">291</td><td class="src">        msg_ptrs.data(),</td></tr><tr><td class="ln">292</td><td class="src">        n);</td></tr><tr><td class="ln">293</td><td class="src">}</td></tr></tbody></table></div>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:N/A:N/D:N/Y:N/R:N/S:U (0.0)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Wait for secp256k1 merge of halfagg and fullagg. Re-review the musig extract against BIP327 tests before bumping the subtree in Core.</p>
+  <div class="kicker">Status</div>
+  <p>Open in the reviewed tree.</p>
+</article>
+
+<article class="finding" id="HACK-11">
+  <div class="finding-head">
+    <h3 class="finding-id">4.11 (HACK-11) DEPLOYMENT_CISA DEFAULTS TO TESTDUMMY BIT 28 ON EVERY CHAIN EXCEPT REGTEST</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag info">Informational (0.0)</span><span class="finding-tag">BIP460</span><span class="finding-tag">Activation</span><span class="finding-tag">CB-10</span><span class="finding-tag">OPEN</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>BIP9Deployment defaults bit to 28 and nStartTime to NEVER_ACTIVE. DEPLOYMENT_TESTDUMMY is also bit 28. Only CRegTestParams assigns DEPLOYMENT_CISA bit 3 and ALWAYS_ACTIVE. ApplyDeploymentOptions can set nStartTime, nTimeout, and min_activation_height for DEPLOYMENT_CISA without assigning a unique bit. Two deployments sharing bit 28 are dormant today. Enabling CISA via version-bits options without setting bit collides with testdummy versionbits state. First-class v2 before those chains have an explicit assignment is HACK-02.</p>
+  <div class="kicker">Code location</div><p class="loc">Listing 23: src/consensus/params.h (Lines 50-56)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">50</td><td class="src">struct BIP9Deployment {</td></tr><tr><td class="ln">51</td><td class="src">    /** Bit position to select the particular bit in nVersion. */</td></tr><tr><td class="ln">52</td><td class="src">    int bit{28};</td></tr><tr><td class="ln">53</td><td class="src">    /** Start MedianTime for version bits miner confirmation. Can be a date in the past */</td></tr><tr><td class="ln">54</td><td class="src">    int64_t nStartTime{NEVER_ACTIVE};</td></tr><tr><td class="ln">55</td><td class="src">    /** Timeout/expiry MedianTime for the deployment attempt. */</td></tr><tr><td class="ln">56</td><td class="src">    int64_t nTimeout{NEVER_ACTIVE};</td></tr></tbody></table></div><p class="loc">Listing 24: src/kernel/chainparams.cpp (Lines 98-102)</p><div class="listing-wrap"><table class="listing"><tbody><tr><td class="ln">98</td><td class="src">    for (const auto&amp; [deployment_pos, version_bits_params] : opts.version_bits_parameters) {</td></tr><tr><td class="ln">99</td><td class="src">        consensus.vDeployments[deployment_pos].nStartTime = version_bits_params.start_time;</td></tr><tr><td class="ln">100</td><td class="src">        consensus.vDeployments[deployment_pos].nTimeout = version_bits_params.timeout;</td></tr><tr><td class="ln">101</td><td class="src">        consensus.vDeployments[deployment_pos].min_activation_height = version_bits_params.min_activation_height;</td></tr><tr><td class="ln">102</td><td class="src">    }</td></tr></tbody></table></div>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:N/A:N/D:N/Y:N/R:N/S:U (0.0)</p>
+  <div class="kicker">Recommendation</div>
+  <p>Initialize vDeployments[DEPLOYMENT_CISA] on every chain to NEVER_ACTIVE with an unused bit. Do not share bit 28.</p>
+  <div class="kicker">Status</div>
+  <p>Open in the reviewed tree.</p>
+</article>
+
+<article class="finding" id="HACK-12">
+  <div class="finding-head">
+    <h3 class="finding-id">4.12 (HACK-12) CONSENSUS AND THE PSBT FINALIZER ALLOW ONLY ONE HALF-AGG GROUP AND ONE FULL-AGG GROUP PER TRANSACTION</h3>
+  </div>
+  <div class="finding-meta">
+    <span class="finding-tag info">Informational (0.0)</span><span class="finding-tag">BIP460</span><span class="finding-tag">Protocol / grouping</span><span class="finding-tag">CB-11</span><span class="finding-tag">OPEN</span>
+  </div>
+  <div class="kicker">Description</div>
+  <p>VerifyCISATransaction keeps one AggGroup for half-agg and one for full-agg. After final_seen, another member of that mode is SCRIPT_ERR_CISA_GROUP_INVALID. FinalizeCISAInputs likewise collects every input with a given marker into a single group in index order. Two coinjoin batches of the same mode in one transaction are consensus-invalid. Wallets that assume multiple groups will produce txs that fail CISA_GROUP_INVALID.</p>
+  <div class="kicker">Code location</div><p class="loc">See Listing 10 for VerifyCISATransaction final_seen (src/script/interpreter.cpp Lines 2249-2254) and Listing 9 for FinalizeCISAInputs (src/psbt.cpp Lines 844-860).</p>
+  <div class="kicker">BVSS</div>
+  <p class="mono">AO:A/AC:L/AX:L/C:N/I:N/A:N/D:N/Y:N/R:N/S:U (0.0)</p>
+  <div class="kicker">Recommendation</div>
+  <p>If BIP460 wants one group per mode, say so in the BIP grouping rules. If multiple groups are required, parse group boundaries from finals instead of a single final_seen flag.</p>
+  <div class="kicker">Status</div>
+  <p>Open in the reviewed tree.</p>
+</article>
+
+<h2>5 &nbsp; Recommendations</h2>
+  <p>
+    Same order as chapter 4, grouped by band. Each row is the change for
+    that HACK id. Status is OPEN in the reviewed tree.
+  </p>
+  <h3>High</h3>
+<table class="grid recs">
+<thead><tr><th>ID</th><th>Risk</th><th>Recommendation</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td class="num"><a href="#HACK-01">HACK-01</a></td><td>High (8.2)</td><td>In ProduceSignature and DataFromTransaction, do not set complete from VerifyScript alone when ParseCISAWitness yields a marker. Require VerifyCISATransaction on the full transaction. Leave the per-input set_success for marked keypath as the structure check.</td><td>OPEN</td></tr>
+</tbody>
+</table>
+  <h3>Medium</h3>
+<table class="grid recs">
+<thead><tr><th>ID</th><th>Risk</th><th>Recommendation</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td class="num"><a href="#HACK-02">HACK-02</a></td><td>Medium (6.3)</td><td>Keep v2 classified as WITNESS_UNKNOWN, and keep cisa() / rawcisa() out of InferScript, until DEPLOYMENT_CISA is active on that chain. Keep SCRIPT_VERIFY_WITNESS_V2 out of mandatory and standard flags until then. Before merge to master, assign DEPLOYMENT_CISA on mainnet, testnet, testnet4, and signet with a dedicated bit and explicit start/timeout. Drop the redundant SCRIPT_VERIFY_WITNESS_V2 term on STANDARD_SCRIPT_VERIFY_FLAGS. Regtest ALWAYS_ACTIVE can stay for development.</td><td>OPEN</td></tr>
+<tr><td class="num"><a href="#HACK-03">HACK-03</a></td><td>Medium (6.3)</td><td>Treat m_cisa_halfagg_sig like the full-agg partial sig in CISACompatible: if both are present and unequal, return false.</td><td>OPEN</td></tr>
+<tr><td class="num"><a href="#HACK-04">HACK-04</a></td><td>Medium (5.7)</td><td>Do not skip PSBTInputSigned members of the same mode. Parse an existing CISA witness back into the group, or refuse to finalize when any member already has a final witness that is not this group's witness.</td><td>OPEN</td></tr>
+<tr><td class="num"><a href="#HACK-05">HACK-05</a></td><td>Medium (5.0)</td><td>Gate Get, Set, and Delete CISA secnonce on !m_hide_secret, matching GetKey. Make FullAggSecNonce::Get() non-const.</td><td>OPEN</td></tr>
+</tbody>
+</table>
+  <h3>Low</h3>
+<table class="grid recs">
+<thead><tr><th>ID</th><th>Risk</th><th>Recommendation</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td class="num"><a href="#HACK-06">HACK-06</a></td><td>Low (2.5)</td><td>Key aggregate verifies through the signature cache on (aggsig, pubkeys, msgs), matching CScriptCheck.</td><td>OPEN</td></tr>
+<tr><td class="num"><a href="#HACK-07">HACK-07</a></td><td>Low (2.5)</td><td>If SignatureHashSchnorr fails, set SCRIPT_ERR_WITNESS_V2_INVALID_SIGHASH. Use SCRIPT_ERR_CISA_VERIFY_FAILED only when VerifyHalfAggSchnorr or VerifyFullAggSchnorr returns false.</td><td>OPEN</td></tr>
+</tbody>
+</table>
+  <h3>Informational</h3>
+<table class="grid recs">
+<thead><tr><th>ID</th><th>Risk</th><th>Recommendation</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td class="num"><a href="#HACK-08">HACK-08</a></td><td>Informational (0.0)</td><td>Set sighash_type from elem.back() when size is 65, or store std::optional and leave it empty for opt-out so it cannot be used.</td><td>OPEN</td></tr>
+<tr><td class="num"><a href="#HACK-09">HACK-09</a></td><td>Informational (0.0)</td><td>Reserve tx.vin.size()+1 when the CISA check will be queued.</td><td>OPEN</td></tr>
+<tr><td class="num"><a href="#HACK-10">HACK-10</a></td><td>Informational (0.0)</td><td>Wait for secp256k1 merge of halfagg and fullagg. Re-review the musig extract against BIP327 tests before bumping the subtree in Core.</td><td>OPEN</td></tr>
+<tr><td class="num"><a href="#HACK-11">HACK-11</a></td><td>Informational (0.0)</td><td>Initialize vDeployments[DEPLOYMENT_CISA] on every chain to NEVER_ACTIVE with an unused bit. Do not share bit 28.</td><td>OPEN</td></tr>
+<tr><td class="num"><a href="#HACK-12">HACK-12</a></td><td>Informational (0.0)</td><td>If BIP460 wants one group per mode, say so in the BIP grouping rules. If multiple groups are required, parse group boundaries from finals instead of a single final_seen flag.</td><td>OPEN</td></tr>
+</tbody>
+</table>
+
+  <h2 id="ch6">6 &nbsp; Fuzz testing</h2>
+<p>
+  No fuzz harness was run for this review. Bitcoin Core&#x27;s existing
+  fuzz targets were not executed against the CISA parse or aggregate-verify
+  paths. ParseCISAWitness length cases and VerifyCISATransaction grouping
+  were checked by reading interpreter.cpp and by running feature_cisa.py
+  on a Release build of this commit. That harness passed. It does not
+  cover ProduceSignature completeness, half-agg PSBT merge, or
+  FinalizeCISAInputs skipping a signed member. Those three were hit with
+  RPC probes on the same binary (HACK-01, HACK-03, HACK-04).
+</p>
+
+<h2 id="ch7">7 &nbsp; Static analysis</h2>
+<p>
+  No static analyzer was run on this tree. Flag placement, completeness
+  oracles, PSBT merge, nonce hiding, and error codes were checked by
+  reading the sources and are filed as HACK ids.
+</p>
+
+<h2 id="ch8">8 &nbsp; Remediation record</h2>
+<p>Report date 15 September 2026. PR 36122 is unmerged. No patch commit was reviewed. This assessment does not include a remediation review.</p>
+<table class="grid">
+  <thead><tr><th>Date</th><th>IDs</th><th>Commit / statement</th><th>Independent confirm</th><th>Merge</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>09/15/2026</td>
+      <td>HACK-01 to HACK-12</td>
+      <td>OPEN. Tree unchanged relative to 224e15fd891334f0a2fb924d2ac60bc08ed9e4f3.</td>
+      <td>No</td>
+      <td>Open</td>
+    </tr>
+  </tbody>
+</table>
+<p>All 12 findings are open in this tree.</p>
+
+<h2 id="ch9">9 &nbsp; Exhibit B</h2>
+<p>
+  Severity words for this Assessment Report, plus the as-is cap.
+  Services agreement terms apply when one exists.
+</p>
+<div class="caps">
+  <p>All services, the assessment report, work product, or other materials are provided "as is" and "as available" and with all faults and defects without warranty of any kind. To the maximum extent permitted under applicable law, Hackerbane disclaims all warranties, express, implied, or statutory, including merchantability, fitness for a particular purpose, title, and non-infringement. Hackerbane makes no warranty that the services or the report will meet any person's requirements, achieve any intended result, be secure, accurate, complete, free of harmful code, or error-free, or that any error can or will be corrected.</p>
+  <p>No third party is a beneficiary of this report. This report is not financial, tax, legal, or regulatory advice.</p>
+</div>
+<h3>Severity words used in the Report</h3>
+<table class="grid keep">
+  <tbody>
+      <tr><th>Critical</th><td>Funds or safety, exploitable as scoped. An attacker with the access the threat model grants can take value or break a safety property now.</td></tr>
+      <tr><th>High</th><td>Serious, less immediate than critical. Exploitable with a precondition that is realistic but not free: a specific role, a market state, a second bug.</td></tr>
+      <tr><th>Medium</th><td>Bounded loss or a broken assumption that does not yet have an exploit path in scope. Fix before the next release.</td></tr>
+      <tr><th>Low</th><td>Defense in depth. No direct loss path today; removes a step from a future one.</td></tr>
+      <tr><th>Informational</th><td>An observation with no security impact as scoped. Hygiene, clarity, or a note for the next reviewer.</td></tr>
+  </tbody>
+</table>
+
+<div class="cover-foot"  style="margin-top:24px">
+  <a href="https://hackerbane.com">hackerbane.com</a>
+  <!--email_off--><a href="mailto:hello@hackerbane.com">hello@hackerbane.com</a><!--/email_off-->
+  <span>HACK-AR-2026-BIP460-CISA</span>
+</div>
+
+</div>
+<aside class="hb-cta" aria-label="Request a security audit">
+  <p class="hb-cta-k">Work with Hackerbane</p>
+  <h2>Building protocol clients, bridges, or compilers?</h2>
+  <p>Send the repository and target launch date for a written scope and fixed quote within two business days. Focused PR reviews start at $5,000; full audits start at $18,000.</p>
+  <div class="hb-cta-actions">
+    <a class="hb-cta-btn" href="https://hackerbane.com/request?from=report-bip460-cisa">Request an audit</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/blockchain-infrastructure-audit">Blockchain infrastructure audits</a>
+    <a class="hb-cta-link" href="https://hackerbane.com/downloads/hackerbane-security-and-confidentiality.pdf">Security &amp; Confidentiality Brief (PDF)</a>
+  </div>
+</aside>
+</body>
+</html>
