@@ -62,7 +62,7 @@ Every report records the exact reviewed commit or verified bytecode, severity-ra
 
 ## Research briefs
 
-[GitHub Actions pinning in 83 MCP server repositories](research/2026/mcp-actions/) compares three ways of measuring dependency pinning across workflows. The brief and its aggregate data include the counting rules and source dataset reference.
+[GitHub Actions pinning in 83 MCP server repositories](research/2026/mcp-actions/README.md) compares three ways of measuring dependency pinning across workflows. The brief and its aggregate data include the counting rules and source dataset reference.
 
 ## Repository Layout
 
