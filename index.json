@@ -1,0 +1,153 @@
+{
+  "publisher": "Hackerbane",
+  "website": "https://hackerbane.com",
+  "archive_url": "https://hackerbane.com/reports",
+  "repository": "https://github.com/hackerbane-audits/public-reports",
+  "schema_version": "1.0",
+  "reports": [
+    {
+      "date": "2026-10-22",
+      "project": "Shipfox",
+      "target": "ShipfoxHQ/shipfox",
+      "domain": "AI Agents & Webhooks",
+      "document_id": "HACK-AR-2026-SHIPFOX",
+      "status": "Fixed & retested",
+      "summary_path": "summaries/shipfox.md",
+      "pdf_path": "reports/2026/hackerbane-HACK-AR-2026-shipfox.pdf",
+      "canonical_url": "https://hackerbane.com/reports/hackerbane-HACK-AR-2026-shipfox.html",
+      "case_study_url": "https://hackerbane.com/case-studies/shipfox-agent-security"
+    },
+    {
+      "date": "2026-10-11",
+      "project": "oksolc",
+      "target": "okcontract/oksolc",
+      "domain": "Solidity Compiler / Yul",
+      "document_id": "HACK-AR-2026-OKSOLC",
+      "status": "Retested",
+      "summary_path": "summaries/oksolc.md",
+      "pdf_path": "reports/2026/hackerbane-HACK-AR-2026-oksolc.pdf",
+      "canonical_url": "https://hackerbane.com/reports/hackerbane-HACK-AR-2026-oksolc.html",
+      "case_study_url": "https://hackerbane.com/case-studies/oksolc-solidity-compiler"
+    },
+    {
+      "date": "2026-10-02",
+      "project": "ForeverMoney",
+      "target": "ForeverMoney-Ai/bridge-contracts",
+      "domain": "Cross-Chain CCIP Bridge",
+      "document_id": "HACK-AR-2026-FOREVERMONEY-BRIDGE",
+      "status": "Retested",
+      "summary_path": "summaries/forevermoney-bridge.md",
+      "pdf_path": "reports/2026/hackerbane-HACK-AR-2026-forevermoney-bridge.pdf",
+      "canonical_url": "https://hackerbane.com/reports/hackerbane-HACK-AR-2026-forevermoney-bridge.html",
+      "case_study_url": null
+    },
+    {
+      "date": "2026-09-22",
+      "project": "go-ethereum",
+      "target": "ethereum/go-ethereum",
+      "domain": "Ethereum Client \u00b7 EIP-7928",
+      "document_id": "HACK-AR-2026-GETH-EIP-7928",
+      "status": "Published",
+      "summary_path": "summaries/geth-eip-7928.md",
+      "pdf_path": "reports/2026/hackerbane-HACK-AR-2026-geth-eip-7928.pdf",
+      "canonical_url": "https://hackerbane.com/reports/hackerbane-HACK-AR-2026-geth-eip-7928.html",
+      "case_study_url": "https://hackerbane.com/case-studies/go-ethereum-eip-7928"
+    },
+    {
+      "date": "2026-09-21",
+      "project": "Mistral",
+      "target": "mistralai/mistral-common",
+      "domain": "AI Tokenizer \u00b7 Image URLs",
+      "document_id": "HACK-AR-2026-MISTRAL-COMMON-IMAGE-URL",
+      "status": "Merged",
+      "summary_path": "summaries/mistral-common-image-url.md",
+      "pdf_path": "reports/2026/hackerbane-HACK-AR-2026-mistral-common-image-url.pdf",
+      "canonical_url": "https://hackerbane.com/reports/hackerbane-HACK-AR-2026-mistral-common-image-url.html",
+      "case_study_url": "https://hackerbane.com/case-studies/mistral-common-image-url"
+    },
+    {
+      "date": "2026-09-20",
+      "project": "Paradigm reth",
+      "target": "paradigmxyz/reth",
+      "domain": "Rust Ethereum Client \u00b7 EIP-7928",
+      "document_id": "HACK-AR-2026-RETH-EIP-7928",
+      "status": "Published",
+      "summary_path": "summaries/reth-eip-7928.md",
+      "pdf_path": "reports/2026/hackerbane-HACK-AR-2026-reth-eip-7928.pdf",
+      "canonical_url": "https://hackerbane.com/reports/hackerbane-HACK-AR-2026-reth-eip-7928.html",
+      "case_study_url": "https://hackerbane.com/case-studies/reth-eip-7928"
+    },
+    {
+      "date": "2026-09-16",
+      "project": "ZeroDev Bastion",
+      "target": "zerodevapp/bastion",
+      "domain": "EIP-7702 Session Wallet",
+      "document_id": "HACK-AR-2026-ZERODEV-BASTION",
+      "status": "Published",
+      "summary_path": "summaries/zerodev-bastion.md",
+      "pdf_path": "reports/2026/hackerbane-HACK-AR-2026-zerodev-bastion.pdf",
+      "canonical_url": "https://hackerbane.com/reports/hackerbane-HACK-AR-2026-zerodev-bastion.html",
+      "case_study_url": "https://hackerbane.com/case-studies/zerodev-bastion-sessions"
+    },
+    {
+      "date": "2026-09-15",
+      "project": "Bitcoin Core",
+      "target": "bitcoin/bitcoin",
+      "domain": "Consensus \u00b7 BIP 460 CISA",
+      "document_id": "HACK-AR-2026-BIP460-CISA",
+      "status": "Published",
+      "summary_path": "summaries/bip460-cisa.md",
+      "pdf_path": "reports/2026/hackerbane-HACK-AR-2026-bip460-cisa.pdf",
+      "canonical_url": "https://hackerbane.com/reports/hackerbane-HACK-AR-2026-bip460-cisa.html",
+      "case_study_url": "https://hackerbane.com/case-studies/bitcoin-core-bip460-cisa"
+    },
+    {
+      "date": "2026-09-13",
+      "project": "Pons Family",
+      "target": "ponsdotdev/ponsfamily",
+      "domain": "Smart Contracts \u00b7 Launchpad",
+      "document_id": "HACK-AR-2026-PONS-FAMILY",
+      "status": "Published",
+      "summary_path": "summaries/pons-family.md",
+      "pdf_path": "reports/2026/hackerbane-HACK-AR-2026-pons-family.pdf",
+      "canonical_url": "https://hackerbane.com/reports/hackerbane-HACK-AR-2026-pons-family.html",
+      "case_study_url": null
+    },
+    {
+      "date": "2026-09-07",
+      "project": "Baseten Truss",
+      "target": "basetenlabs/truss",
+      "domain": "ML Packaging \u00b7 Dockerfile",
+      "document_id": "HACK-AR-2026-BASETEN-TRUSS",
+      "status": "Merged",
+      "summary_path": "summaries/baseten-truss.md",
+      "pdf_path": "reports/2026/hackerbane-HACK-AR-2026-baseten-truss.pdf",
+      "canonical_url": "https://hackerbane.com/reports/hackerbane-HACK-AR-2026-baseten-truss.html",
+      "case_study_url": "https://hackerbane.com/case-studies/baseten-truss-dockerfile-injection"
+    },
+    {
+      "date": "2026-09-07",
+      "project": "vLLM",
+      "target": "vllm-project/vllm",
+      "domain": "Inference API \u00b7 Validation",
+      "document_id": "HACK-AR-2026-VLLM-TRANSLATION-FILE",
+      "status": "Merged",
+      "summary_path": "summaries/vllm-translation-file.md",
+      "pdf_path": "reports/2026/hackerbane-HACK-AR-2026-vllm-translation-file.pdf",
+      "canonical_url": "https://hackerbane.com/reports/hackerbane-HACK-AR-2026-vllm-translation-file.html",
+      "case_study_url": "https://hackerbane.com/case-studies/vllm-audio-translation"
+    },
+    {
+      "date": "2026-09-05",
+      "project": "NVIDIA garak",
+      "target": "NVIDIA/garak",
+      "domain": "LLM Scanner \u00b7 Detector Logic",
+      "document_id": "HACK-AR-2026-NVIDIA-GARAK",
+      "status": "Merged",
+      "summary_path": "summaries/nvidia-garak.md",
+      "pdf_path": "reports/2026/hackerbane-HACK-AR-2026-nvidia-garak.pdf",
+      "canonical_url": "https://hackerbane.com/reports/hackerbane-HACK-AR-2026-nvidia-garak.html",
+      "case_study_url": "https://hackerbane.com/case-studies/nvidia-garak-package-detector"
+    }
+  ]
+}
